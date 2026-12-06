@@ -70,7 +70,7 @@ compatible.
 ## 2.2.0
 
 - **A place's link (2026-11-05)**: every `Place` has `url`,
-  `https://anywhere.fenn.chat/p/<id>`, which opens the place in Anywhere on
+  `/p/<id>`, which opens the place in Anywhere on
   the person's iPhone, its pin focused on the map with its panel, as a tap on
   it does. Give it to the person for the places you add, change or find.
 - **Claude Code** signs in with OAuth at `/claude/mcp`, as Claude does:
@@ -140,8 +140,8 @@ and keeps the `/v1` paths: a client written for 1.x must follow it.
 
 ## 1.0.0
 
-The first version: REST at `https://anywhere.fenn.chat/api/v1` and MCP at
-`https://anywhere.fenn.chat/mcp`, over one contract, with one personal token
+The first version: REST at `/api/v1` and MCP at
+`/mcp`, over one contract, with one personal token
 made in the app.
 
 - **Places**: search the map (`status`, `q`, `bbox`, `near` and `radius_m`,

@@ -39,11 +39,10 @@ directory listing. See [Meta's connector help](https://www.meta.com/help/superin
 |---|---|
 | MCP URL and OAuth resource | `https://anywhere.place/mcp` |
 | Transport | Streamable HTTP; stateless JSON responses |
-| Authorization server | `https://anywhere.fenn.chat` |
-| Discovery | `https://anywhere.fenn.chat/.well-known/oauth-authorization-server` |
-| Authorization endpoint | `https://anywhere.fenn.chat/oauth/authorize` |
-| Token endpoint | `https://anywhere.fenn.chat/oauth/token` |
-| Revocation endpoint | `https://anywhere.fenn.chat/oauth/revoke` |
+| OAuth discovery | Automatic from the MCP URL |
+| Authorization endpoint | `https://anywhere.place/oauth/authorize` |
+| Token endpoint | `https://anywhere.place/oauth/token` |
+| Revocation endpoint | `https://anywhere.place/oauth/revoke` |
 | Client ID | `muse` |
 | Client authentication | `none`; no client secret |
 | Grant types | Authorization code with PKCE S256, rotating refresh token |

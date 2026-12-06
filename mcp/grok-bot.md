@@ -28,7 +28,7 @@ do not require Anywhere to be listed in the marketplace.
 | MCP URL | `https://anywhere.place/grok/mcp` |
 | Transport | Streamable HTTP, JSON responses, stateless |
 | Protected resource metadata | `https://anywhere.place/.well-known/oauth-protected-resource/grok/mcp` |
-| Authorization server metadata | `https://anywhere.fenn.chat/.well-known/oauth-authorization-server` |
+| OAuth discovery | Automatic from the MCP URL |
 | Client identity | `https://cursor.com/oauth/mcp-client.json` |
 | Client authentication | `none`; no client secret |
 | Authorization | Authorization code with PKCE S256; rotating refresh tokens |
