@@ -45,7 +45,7 @@ Creating a GPT takes a plan that allows it.
    token. ChatGPT sends it as `Authorization: Bearer anyw_pat_…` and keeps it
    encrypted.
 5. **Schema**: **Import from URL**, with
-   `https://anywhere.fenn.chat/api/v1/openapi.json`. The action's operations
+   `https://anywhere.place/api/v1/openapi.json`. The action's operations
    appear: `get_me`, `list_places`, `add_place` and the others.
 6. Test with `get_me`, then save the GPT for **Only me**.
 
@@ -62,7 +62,7 @@ token read from your environment (`ANYWHERE_TOKEN`):
 
 ```toml
 [mcp_servers.anywhere]
-url = "https://anywhere.fenn.chat/mcp"
+url = "https://anywhere.place/mcp"
 bearer_token_env_var = "ANYWHERE_TOKEN"
 ```
 
@@ -74,7 +74,7 @@ variable: give it the header itself instead, with
 ## Your own app on OpenAI's API
 
 An app of your own that calls OpenAI's models gives them Anywhere through the
-Responses API's MCP tool: `server_url` `https://anywhere.fenn.chat/mcp`, with
+Responses API's MCP tool: `server_url` `https://anywhere.place/mcp`, with
 the header `Authorization: Bearer anyw_pat_…` in `headers`. OpenAI's
 [MCP guide](https://platform.openai.com/docs/guides/tools-remote-mcp) has
 the details.

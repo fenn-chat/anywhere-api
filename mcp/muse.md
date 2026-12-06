@@ -11,7 +11,7 @@ submission is under review. To test a Custom Connector now, paste this into
 a Muse chat:
 
 > Create a Custom Connector named Anywhere for the remote MCP server
-> https://anywhere.fenn.chat/mcp using Streamable HTTP and OAuth. Use client
+> https://anywhere.place/mcp using Streamable HTTP and OAuth. Use client
 > ID `muse`, with no client secret, and PKCE S256. Open the browser sign-in
 > for me; never ask for my phone number, verification code or access token
 > in this chat. After I connect, list the tools and call `list_places` to
@@ -37,7 +37,7 @@ directory listing. See [Meta's connector help](https://www.meta.com/help/superin
 
 | Setting | Value |
 |---|---|
-| MCP URL and OAuth resource | `https://anywhere.fenn.chat/mcp` |
+| MCP URL and OAuth resource | `https://anywhere.place/mcp` |
 | Transport | Streamable HTTP; stateless JSON responses |
 | Authorization server | `https://anywhere.fenn.chat` |
 | Discovery | `https://anywhere.fenn.chat/.well-known/oauth-authorization-server` |

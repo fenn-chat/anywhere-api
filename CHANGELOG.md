@@ -4,6 +4,26 @@ The agent API's changes, newest first. The version is `info.version` in
 [`openapi.json`](openapi.json); paths stay under `/v1` while every change is
 compatible.
 
+## 2.8.0
+
+- **Edit a place where it is (2026-12-05)**: `update_place`
+  (`PATCH /places/{place_id}`) takes `lat` and `lng` (together), `address`
+  (`null` or blank clears it) and `category` for a saved place. A wrong pin
+  moves; the place keeps its id, link, tags, note and visits, and the person
+  can undo the edit. Removing a place to add it again is no longer the way
+  to correct one. [A move or a corrected address](README.md#set-up-your-agent).
+- **Send a message**: `send_message`
+  (`POST /conversations/{conversation_id}/messages`) sends a text in a
+  conversation the person belongs to, as them. Each send is recorded in
+  Activity, notified to the person, and counts as a change.
+  [Send a message](README.md#send-a-message).
+- Existing personal and OAuth tokens have both immediately; no new token
+  or reconnect is required.
+
+## 2.7.0
+
+- Agents can suggest places and upcoming events with `recommend_places` or `POST /recommendations`. Each suggestion includes its reason and evidence. The response identifies the accepted suggestions and explains each rejection. The person chooses which places to save.
+
 ## 2.6.0
 
 - Agents can add, read, list, update and remove temporary lines on the person's map. Each line has an expiry and a private link. Pass its ID to `open_map` to show it on the person's phone.

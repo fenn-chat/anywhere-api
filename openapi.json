@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Anywhere agent API",
-    "version": "2.6.0",
-    "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://anywhere.fenn.chat/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes to the map a day; 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. GET answers carry an ETag (If-None-Match gives 304 while it holds); `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation.",
+    "version": "2.8.0",
+    "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, and messages sent); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. GET answers carry an ETag (If-None-Match gives 304 while it holds); `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, or a message.",
     "contact": {
       "name": "Anywhere agent API",
       "url": "https://github.com/fenn-chat/anywhere-api"
@@ -19,7 +19,7 @@
   },
   "servers": [
     {
-      "url": "https://anywhere.fenn.chat/api/v1"
+      "url": "https://anywhere.place/api/v1"
     }
   ],
   "security": [
@@ -58,7 +58,7 @@
     },
     {
       "name": "Chats",
-      "description": "Conversations you belong to and their message history"
+      "description": "Conversations you belong to, their message history, and messages sent in them as the person"
     },
     {
       "name": "Tags",
@@ -979,7 +979,7 @@
           "Places"
         ],
         "summary": "Change a place",
-        "description": "Renames a saved or visited place. A visited pin’s new name applies to every stay there. Use correct_visit to move one stay. Saved places also take tags, notes and ratings. Visited places take home, work or school labels. The person can undo saved-place edits.",
+        "description": "Edits a place where it is: never remove and add it again. A saved place takes a name, a position (lat, lng), an address, a category, tags, a note and a rating; the person can undo it. A visited pin takes a name, for every stay there, and a home, work or school label; correct_visit moves one stay.",
         "parameters": [
           {
             "name": "place_id",
@@ -1017,6 +1017,81 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "lat": {
+                    "description": "With lng, where a saved place stands now: its pin moves there, and it stays the same place (its id, link, tags, note and visits)",
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lng": {
+                    "description": "With lat, where a saved place stands now",
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "address": {
+                    "description": "A saved place's address; null or blank clears it",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "category": {
+                    "description": "A saved place's category, which picks the pin's icon",
+                    "type": "string",
+                    "enum": [
+                      "airport",
+                      "park",
+                      "nationalPark",
+                      "statePark",
+                      "campus",
+                      "resort",
+                      "hotel",
+                      "museum",
+                      "beach",
+                      "stadium",
+                      "university",
+                      "hospital",
+                      "mall",
+                      "themePark",
+                      "amusementPark",
+                      "fairground",
+                      "zoo",
+                      "marina",
+                      "harbor",
+                      "harbour",
+                      "golfCourse",
+                      "skiResort",
+                      "restaurant",
+                      "cafe",
+                      "bakery",
+                      "store",
+                      "foodMarket",
+                      "gasStation",
+                      "pharmacy",
+                      "fitnessCenter",
+                      "library",
+                      "theater",
+                      "movieTheater",
+                      "nightlife",
+                      "brewery",
+                      "winery",
+                      "aquarium",
+                      "campground",
+                      "school",
+                      "conventionCenter",
+                      "carRental",
+                      "publicTransport",
+                      "home",
+                      "work",
+                      "other"
+                    ]
                   },
                   "rating": {
                     "description": "The person's rating, 1 to 5 stars; null removes it",
@@ -1152,6 +1227,256 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/recommendations": {
+      "post": {
+        "operationId": "recommend_places",
+        "tags": [
+          "Places"
+        ],
+        "summary": "Recommend places to the person",
+        "description": "Suggest 1 to 5 places or upcoming events based on what the person actually told you. Include a reason and its evidence. Anywhere checks the venue and relevance before showing each suggestion. Only the person can save it. The response explains rejections. Reuse the same idempotency key for retries.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request (a UUID): a retry with the same key and the same input answers the first response again, without a second change",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recommendations": {
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "place",
+                            "event"
+                          ],
+                          "description": "A place to go to, or an event at a venue"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "The venue's name (for an event, the venue's), as a map would name it"
+                        },
+                        "city": {
+                          "description": "Its city or neighborhood",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "address": {
+                          "description": "Its street address, when you know it",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lng": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "category": {
+                          "description": "What it is: museum, restaurant, park…",
+                          "type": "string",
+                          "enum": [
+                            "airport",
+                            "park",
+                            "nationalPark",
+                            "statePark",
+                            "campus",
+                            "resort",
+                            "hotel",
+                            "museum",
+                            "beach",
+                            "stadium",
+                            "university",
+                            "hospital",
+                            "mall",
+                            "themePark",
+                            "amusementPark",
+                            "fairground",
+                            "zoo",
+                            "marina",
+                            "harbor",
+                            "harbour",
+                            "golfCourse",
+                            "skiResort",
+                            "restaurant",
+                            "cafe",
+                            "bakery",
+                            "store",
+                            "foodMarket",
+                            "gasStation",
+                            "pharmacy",
+                            "fitnessCenter",
+                            "library",
+                            "theater",
+                            "movieTheater",
+                            "nightlife",
+                            "brewery",
+                            "winery",
+                            "aquarium",
+                            "campground",
+                            "school",
+                            "conventionCenter",
+                            "carRental",
+                            "publicTransport",
+                            "home",
+                            "work",
+                            "other"
+                          ]
+                        },
+                        "event_name": {
+                          "description": "For an event: its name",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "starts_at": {
+                          "description": "For an event: when it starts",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "string",
+                              "format": "date"
+                            }
+                          ]
+                        },
+                        "ends_at": {
+                          "description": "For an event: when it ends",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "string",
+                              "format": "date"
+                            }
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Why this person, in one sentence, from what you know of them: what they said, love or plan"
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "topic": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160,
+                              "description": "What in your conversations or memory of the person this comes from"
+                            },
+                            "last_discussed": {
+                              "type": "string",
+                              "enum": [
+                                "this_week",
+                                "this_month",
+                                "this_year",
+                                "older",
+                                "never"
+                              ],
+                              "description": "When it last came up; never: an inference from their tastes"
+                            },
+                            "mentioned_by_name": {
+                              "type": "boolean",
+                              "description": "Whether the person named this very place or event to you"
+                            }
+                          },
+                          "required": [
+                            "topic",
+                            "last_discussed",
+                            "mentioned_by_name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Where the recommendation comes from: only the person's own words and tastes, never invented"
+                        },
+                        "confidence": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "How sure you are the person will love it, 0 to 1"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "reason",
+                        "evidence",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "recommendations"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -2439,6 +2764,92 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "send_message",
+        "tags": [
+          "Chats"
+        ],
+        "summary": "Send a message in a chat",
+        "description": "Sends a text as the person in a conversation they belong to (list_conversations): its members read it under the person's name and are notified. Send only what the person asked you to, to whom they asked. Recorded in Activity; the person is told. Retry with the same idempotency key.",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "description": "Conversation id from list_conversations",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request (a UUID): a retry with the same key and the same input answers the first response again, without a second change",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16000,
+                    "description": "The message's words, sent as the person wrote them: its other members read it under the person's name"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -4052,6 +4463,1224 @@
         "required": [
           "messages",
           "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "MessageWriteResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "sent"
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "conversation_id": {
+                "type": "string"
+              },
+              "sender_id": {
+                "type": "string"
+              },
+              "sent_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "edited_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "content": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "text"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "mentions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "length": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "userId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "fallbackName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "offset",
+                            "length",
+                            "userId",
+                            "fallbackName"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "medias"
+                      },
+                      "medias": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "picture",
+                                "video",
+                                "gif"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "width": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "height": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "blurHash": {
+                              "type": "string"
+                            },
+                            "latitude": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "longitude": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            "takenAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "fullSizeUrl": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "thumbnailUrl": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "length": {
+                              "type": "number",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "url",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "caption": {
+                        "type": "string"
+                      },
+                      "mentions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "length": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "userId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "fallbackName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "offset",
+                            "length",
+                            "userId",
+                            "fallbackName"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "medias"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "audio"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "duration": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "peaks": {
+                        "type": "string"
+                      },
+                      "transcription": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "url",
+                      "duration"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "thumbnailURL": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "mapLocation"
+                      },
+                      "latitude": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "longitude": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "description": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "latitude",
+                      "longitude"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "ai"
+                          },
+                          "insightType": {
+                            "type": "string",
+                            "const": "calendarReference"
+                          },
+                          "eventId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "actionType": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "insightType",
+                          "eventId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "ai"
+                          },
+                          "insightType": {
+                            "type": "string",
+                            "const": "locationSubscription"
+                          },
+                          "subscriberId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "targetId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "messageId": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "insightType",
+                          "subscriberId",
+                          "targetId",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "locationEvent"
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "dwell",
+                          "moving",
+                          "nextDwell",
+                          "nextMoving"
+                        ]
+                      },
+                      "placeType": {
+                        "type": "string",
+                        "enum": [
+                          "home",
+                          "work",
+                          "school",
+                          "other",
+                          "address"
+                        ]
+                      },
+                      "placeName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "targetId",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "fennAnswer"
+                      },
+                      "isComplete": {
+                        "type": "boolean"
+                      },
+                      "chunks": {
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "list": {
+                                  "type": "object",
+                                  "properties": {
+                                    "items": {
+                                      "minItems": 1,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "title": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "detail": {
+                                            "type": "string"
+                                          },
+                                          "icon": {
+                                            "type": "string"
+                                          },
+                                          "url": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        },
+                                        "required": [
+                                          "title"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "items"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "richElement": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "calendarEvent",
+                                        "message",
+                                        "webImage",
+                                        "place",
+                                        "mapLocation",
+                                        "streetView"
+                                      ]
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "subtitle": {
+                                      "type": "string"
+                                    },
+                                    "startDate": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "endDate": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "isAllDay": {
+                                      "type": "boolean"
+                                    },
+                                    "conversationId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "eventId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "messageId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "ownerId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "placeId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "latitude": {
+                                      "type": "number",
+                                      "minimum": -90,
+                                      "maximum": 90
+                                    },
+                                    "longitude": {
+                                      "type": "number",
+                                      "minimum": -180,
+                                      "maximum": 180
+                                    },
+                                    "address": {
+                                      "type": "string"
+                                    },
+                                    "imageURL": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "imageWidth": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "imageHeight": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "blurHash": {
+                                      "type": "string"
+                                    },
+                                    "mediaType": {
+                                      "type": "string",
+                                      "enum": [
+                                        "image",
+                                        "gif",
+                                        "video"
+                                      ]
+                                    },
+                                    "mediaURL": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "authorName": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "title"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "linkCarousel"
+                                },
+                                "links": {
+                                  "minItems": 1,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "url": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "summary": {
+                                        "type": "string"
+                                      },
+                                      "imageURL": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "imageWidth": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0
+                                      },
+                                      "imageHeight": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0
+                                      },
+                                      "accentColor": {
+                                        "type": "string"
+                                      },
+                                      "blurHash": {
+                                        "type": "string"
+                                      },
+                                      "place": {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "lat": {
+                                            "type": "number",
+                                            "minimum": -90,
+                                            "maximum": 90
+                                          },
+                                          "lng": {
+                                            "type": "number",
+                                            "minimum": -180,
+                                            "maximum": 180
+                                          },
+                                          "address": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "category": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "ids": {
+                                            "maxItems": 8,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "pattern": "^(apple|google):[^\\n]+$"
+                                            }
+                                          },
+                                          "viewport": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "south": {
+                                                    "type": "number",
+                                                    "minimum": -90,
+                                                    "maximum": 90
+                                                  },
+                                                  "west": {
+                                                    "type": "number",
+                                                    "minimum": -180,
+                                                    "maximum": 180
+                                                  },
+                                                  "north": {
+                                                    "type": "number",
+                                                    "minimum": -90,
+                                                    "maximum": 90
+                                                  },
+                                                  "east": {
+                                                    "type": "number",
+                                                    "minimum": -180,
+                                                    "maximum": 180
+                                                  }
+                                                },
+                                                "required": [
+                                                  "south",
+                                                  "west",
+                                                  "north",
+                                                  "east"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "name",
+                                          "lat",
+                                          "lng",
+                                          "ids"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "url",
+                                      "title"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "links"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "isComplete",
+                      "chunks"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "groupRenamed"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "groupPhotoChanged"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "notice"
+                      },
+                      "notice": {
+                        "type": "string",
+                        "enum": [
+                          "befriended"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "notice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "reactions": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "emoji": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "emoji",
+                        "date"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reply_to_message_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reply_to_conversation_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "link_preview": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "type": "string"
+                      },
+                      "imageURL": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "imageWidth": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "imageHeight": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "accentColor": {
+                        "type": "string"
+                      },
+                      "blurHash": {
+                        "type": "string"
+                      },
+                      "place": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "lat": {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
+                          },
+                          "lng": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ids": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^(apple|google):[^\\n]+$"
+                            }
+                          },
+                          "viewport": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "south": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  },
+                                  "west": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  },
+                                  "north": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  },
+                                  "east": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  }
+                                },
+                                "required": [
+                                  "south",
+                                  "west",
+                                  "north",
+                                  "east"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "lat",
+                          "lng",
+                          "ids"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hints": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "places": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "type": "string",
+                                  "const": "added"
+                                },
+                                "venue": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "lat": {
+                                      "type": "number",
+                                      "minimum": -90,
+                                      "maximum": 90
+                                    },
+                                    "lng": {
+                                      "type": "number",
+                                      "minimum": -180,
+                                      "maximum": 180
+                                    },
+                                    "address": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "category": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "ids": {
+                                      "maxItems": 8,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^(apple|google):[^\\n]+$"
+                                      }
+                                    },
+                                    "viewport": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "south": {
+                                              "type": "number",
+                                              "minimum": -90,
+                                              "maximum": 90
+                                            },
+                                            "west": {
+                                              "type": "number",
+                                              "minimum": -180,
+                                              "maximum": 180
+                                            },
+                                            "north": {
+                                              "type": "number",
+                                              "minimum": -90,
+                                              "maximum": 90
+                                            },
+                                            "east": {
+                                              "type": "number",
+                                              "minimum": -180,
+                                              "maximum": 180
+                                            }
+                                          },
+                                          "required": [
+                                            "south",
+                                            "west",
+                                            "north",
+                                            "east"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "lat",
+                                    "lng",
+                                    "ids"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "placeId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "mapChangeId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "venue",
+                                "placeId",
+                                "mapChangeId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "type": "string",
+                                  "const": "mentioned"
+                                },
+                                "venue": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "lat": {
+                                      "type": "number",
+                                      "minimum": -90,
+                                      "maximum": 90
+                                    },
+                                    "lng": {
+                                      "type": "number",
+                                      "minimum": -180,
+                                      "maximum": 180
+                                    },
+                                    "address": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "category": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "ids": {
+                                      "maxItems": 8,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^(apple|google):[^\\n]+$"
+                                      }
+                                    },
+                                    "viewport": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "south": {
+                                              "type": "number",
+                                              "minimum": -90,
+                                              "maximum": 90
+                                            },
+                                            "west": {
+                                              "type": "number",
+                                              "minimum": -180,
+                                              "maximum": 180
+                                            },
+                                            "north": {
+                                              "type": "number",
+                                              "minimum": -90,
+                                              "maximum": 90
+                                            },
+                                            "east": {
+                                              "type": "number",
+                                              "minimum": -180,
+                                              "maximum": 180
+                                            }
+                                          },
+                                          "required": [
+                                            "south",
+                                            "west",
+                                            "north",
+                                            "east"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "lat",
+                                    "lng",
+                                    "ids"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "venue"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "conversation_id",
+              "sender_id",
+              "sent_at",
+              "edited_at",
+              "content",
+              "reactions",
+              "reply_to_message_id",
+              "reply_to_conversation_id",
+              "link_preview",
+              "hints",
+              "updated_at"
+            ],
+            "additionalProperties": false,
+            "description": "The message as the conversation holds it"
+          }
+        },
+        "required": [
+          "outcome",
+          "message"
         ],
         "additionalProperties": false
       },
@@ -5902,6 +7531,109 @@
         "additionalProperties": false,
         "description": "What a change to the map did"
       },
+      "RecommendationResult": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "description": "Its position in the request's `recommendations`"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "The recommendation as kept for the person"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The place as Apple Maps names it"
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "score": {
+                  "type": "number",
+                  "description": "How well it holds up, 0 to 1"
+                }
+              },
+              "required": [
+                "index",
+                "id",
+                "name",
+                "address",
+                "lat",
+                "lng",
+                "category",
+                "score"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The recommendations kept: they may show to the person"
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "not_found",
+                    "category_mismatch",
+                    "too_far",
+                    "not_recommended",
+                    "already_saved",
+                    "duplicate",
+                    "event_past",
+                    "event_too_far",
+                    "too_generic",
+                    "low_relevance"
+                  ],
+                  "description": "Why it was turned down"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "What to send instead: a recommendation turned down may be sent again, better grounded"
+                }
+              },
+              "required": [
+                "index",
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The recommendations turned down, never shown"
+          }
+        },
+        "required": [
+          "accepted",
+          "rejected"
+        ],
+        "additionalProperties": false,
+        "description": "Which recommendations were kept, and why the others were not"
+      },
       "Error": {
         "type": "object",
         "properties": {
@@ -5968,7 +7700,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be made: the edit requires a saved place (not_saved), a label needs visits (not_visited), a visit correction cannot link its destination (place_link_limit) or recount the stays (visit_history_unavailable), too many tags (too_many_tags), a deleted tag (tag_deleted), a standard tag renamed or removed (standard_tag), or an Idempotency-Key reused for another request (idempotency_conflict)",
+        "description": "The change cannot be made: the edit requires a saved place (not_saved), a label needs visits (not_visited), a visit correction cannot link its destination (place_link_limit) or recount the stays (visit_history_unavailable), too many tags (too_many_tags), a deleted tag (tag_deleted), a standard tag renamed or removed (standard_tag), a conversation of two where one blocked the other (cannot_post), or an Idempotency-Key reused for another request (idempotency_conflict)",
         "content": {
           "application/json": {
             "schema": {

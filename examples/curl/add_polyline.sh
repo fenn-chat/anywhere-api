@@ -2,7 +2,7 @@
 # Draw a temporary waterfront walk.
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token}"
-API="${ANYWHERE_API_URL:-https://anywhere.fenn.chat/api/v1}"
+API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"
 
 curl -sS --fail-with-body -w '\n' -X POST "$API/polylines" \
   -H "Authorization: Bearer $ANYWHERE_TOKEN" \

@@ -6,7 +6,7 @@
  * app); ANYWHERE_API_URL, if set, replaces the API's address.
  */
 
-export const API_URL = process.env.ANYWHERE_API_URL ?? "https://anywhere.fenn.chat/api/v1";
+export const API_URL = process.env.ANYWHERE_API_URL ?? "https://anywhere.place/api/v1";
 
 /** An error answer: its HTTP status, and the API's code and message. */
 export class AnywhereError extends Error {
@@ -147,10 +147,32 @@ export interface PlacePage {
   next_cursor: string | null;
 }
 
+/** What `send_message` answers: the message as the conversation holds it (`content` by its `type`: a sent one is a `text`, with its words). */
+export interface MessageWriteResult {
+  outcome: "sent";
+  message: {
+    id: string;
+    conversation_id: string;
+    sender_id: string;
+    sent_at: string;
+    updated_at: string;
+    content: { type: string; text?: string };
+  };
+}
+
 export interface WriteResult {
   outcome: "created" | "merged" | "updated" | "unchanged" | "removed";
   place: Place;
   change_id: string | null;
+}
+
+export interface RecommendationResult {
+  accepted: { index: number; id: string; name: string; lat: number; lng: number; address: string | null; category: string | null; score: number }[];
+  rejected: {
+    index: number;
+    code: "not_found" | "category_mismatch" | "too_far" | "not_recommended" | "already_saved" | "duplicate" | "event_past" | "event_too_far" | "too_generic" | "low_relevance";
+    message: string;
+  }[];
 }
 
 export interface MapOpenResult {

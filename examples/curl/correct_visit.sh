@@ -2,7 +2,7 @@
 # Reassign one visit from list_visits to a place from list_places.
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token (anyw_pat_…)}"
-API="${ANYWHERE_API_URL:-https://anywhere.fenn.chat/api/v1}"
+API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"
 VISIT_ID="${1:?usage: ./correct_visit.sh <visit_id> <destination_place_id>}"
 PLACE_ID="${2:?usage: ./correct_visit.sh <visit_id> <destination_place_id>}"
 

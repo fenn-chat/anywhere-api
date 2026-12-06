@@ -5,7 +5,7 @@
 # Usage: ./list_trips.sh [from [to]]   (2026-10-01, 2026-10-01T08:00:00Z…)
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token (anyw_pat_…)}"
-API="${ANYWHERE_API_URL:-https://anywhere.fenn.chat/api/v1}"
+API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"
 
 query=(--data-urlencode "limit=20")
 if [ $# -ge 1 ]; then query+=(--data-urlencode "from=$1"); fi

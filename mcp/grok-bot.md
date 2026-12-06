@@ -7,7 +7,7 @@ into Anywhere's sign-in page; never paste an access key or code into a chat.
 ## Connect
 
 1. Ask your Bot: “Add Anywhere as a custom MCP server at
-   https://anywhere.fenn.chat/grok/mcp.”
+   https://anywhere.place/grok/mcp.”
 2. Open the connection's **Authenticate** action (**Authorize** on mobile)
    in **Connect apps**, or follow the Bot's Connect card.
 3. Check that the page says **Connect Anywhere to Grok Bot**. Enter the
@@ -25,9 +25,9 @@ do not require Anywhere to be listed in the marketplace.
 | Setting | Value |
 |---|---|
 | Name | Anywhere |
-| MCP URL | `https://anywhere.fenn.chat/grok/mcp` |
+| MCP URL | `https://anywhere.place/grok/mcp` |
 | Transport | Streamable HTTP, JSON responses, stateless |
-| Protected resource metadata | `https://anywhere.fenn.chat/.well-known/oauth-protected-resource/grok/mcp` |
+| Protected resource metadata | `https://anywhere.place/.well-known/oauth-protected-resource/grok/mcp` |
 | Authorization server metadata | `https://anywhere.fenn.chat/.well-known/oauth-authorization-server` |
 | Client identity | `https://cursor.com/oauth/mcp-client.json` |
 | Client authentication | `none`; no client secret |

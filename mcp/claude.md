@@ -7,7 +7,7 @@ in its iPhone and Android apps.
 
 | | |
 |---|---|
-| Connector URL | `https://anywhere.fenn.chat/claude/mcp` |
+| Connector URL | `https://anywhere.place/claude/mcp` |
 | Sign-in | OAuth: a code texted to the phone number of your Anywhere account |
 | OAuth client | Claude's published identity (nothing to enter) |
 
@@ -27,7 +27,7 @@ As a custom connector instead (Claude then shows another icon): in Claude,
 **Customize**, then **Connectors**
 ([claude.ai/customize/connectors](https://claude.ai/customize/connectors)),
 **Add custom connector**, name `Anywhere`, URL
-`https://anywhere.fenn.chat/claude/mcp`. Leave the advanced settings as they
+`https://anywhere.place/claude/mcp`. Leave the advanced settings as they
 are: Claude signs in with its own published identity, and Anywhere needs no
 client ID or secret.
 
@@ -67,11 +67,11 @@ opens Anywhere's page for your phone number and code, then returns to Claude
 Code, connected. Anywhere lists the connection as **Claude Code**.
 
 ```shell
-claude mcp add --transport http --scope user anywhere https://anywhere.fenn.chat/claude/mcp
+claude mcp add --transport http --scope user anywhere https://anywhere.place/claude/mcp
 ```
 
 Claude Code can also connect with a personal token instead, sent as a header
-on every call to `https://anywhere.fenn.chat/mcp`: see
+on every call to `https://anywhere.place/mcp`: see
 [Claude Code](README.md#claude-code). An app of your own on Claude's API
 gives Claude Anywhere through the API's MCP connector, with that URL and
 the personal token as its authorization token.
@@ -83,4 +83,4 @@ the personal token as its authorization token.
 | "No available Anywhere account uses this number" | Sign in to Anywhere on your iPhone with that number first, then connect again |
 | "You've connected 10 agents, the most an account can" | Remove one in Anywhere (**Agents**), then connect again |
 | Claude says Anywhere's tools need you to connect | **Connectors**, Anywhere, **Connect** again: your connection was revoked or expired |
-| The connector was added with a URL ending in `/mcp` alone | That URL is for clients with a personal token: remove the connector and add it again with `https://anywhere.fenn.chat/claude/mcp` |
+| The connector was added with a URL ending in `/mcp` alone | That URL is for clients with a personal token: remove the connector and add it again with `https://anywhere.place/claude/mcp` |

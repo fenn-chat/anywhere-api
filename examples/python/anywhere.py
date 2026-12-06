@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-API_URL = os.environ.get("ANYWHERE_API_URL", "https://anywhere.fenn.chat/api/v1")
+API_URL = os.environ.get("ANYWHERE_API_URL", "https://anywhere.place/api/v1")
 
 
 class AnywhereError(Exception):

@@ -6,7 +6,7 @@ use the same personal access key as the REST API.
 
 | | |
 |---|---|
-| URL | `https://anywhere.fenn.chat/mcp` |
+| URL | `https://anywhere.place/mcp` |
 | Transport | Streamable HTTP: stateless, answers in JSON, `POST` only (no event stream to open, no session) |
 | Authentication | The header `Authorization: Bearer anyw_pat_…` ([get a token](../README.md#getting-a-token)) |
 | OAuth | ChatGPT and Muse use `/mcp`; Claude and Claude Code use `/claude/mcp`; Grok Bot uses `/grok/mcp`. Browser sign-in, PKCE S256 and rotating refresh tokens. |
@@ -22,7 +22,8 @@ Guides: [ChatGPT](chatgpt.md) · [Claude](claude.md) · [Muse](muse.md) ·
 | `list_places` | Searches the person's places: by tag, words, box, distance, change time | read-only |
 | `get_place` | One place: tags, label, note, origin, visit stats | read-only |
 | `add_place` | Saves a venue or merges it into an existing pin | changes the map, destructive |
-| `update_place` | Changes a place's tags, note, name, label or rating | changes the map, destructive |
+| `recommend_places` | Recommends places or events from what you know of the person; kept only once checked (found, near, new, relevant) | shows to the person, never saved |
+| `update_place` | Changes a place where it is: its name, position, address, category, tags, note, label or rating | changes the map, destructive |
 | `remove_place` | Takes a saved place off the map | changes the map, destructive |
 | `list_visits` | Visits: in a range, to a place, or in a box | read-only |
 | `correct_visit` | Moves one of your visits to the correct venue or a place on your map | changes visit history, destructive |
@@ -39,6 +40,7 @@ Guides: [ChatGPT](chatgpt.md) · [Claude](claude.md) · [Muse](muse.md) ·
 | `list_calendar_events` | Own or shared calendar events, by time range; optional `person_id` | read-only |
 | `list_conversations` | Your chats, optionally filtered by `person_id` | read-only |
 | `list_messages` | A chat's retained message history, newest first | read-only |
+| `send_message` | Sends a text in one of your chats, as you | sends a message to its members |
 | `list_tags` | The tags: the standard favorite and wantToGo, then the person's own | read-only |
 | `create_tag` | Creates a tag of the person's own | changes the map |
 | `update_tag` | Renames a tag of the person's own | changes the map, destructive |
@@ -69,7 +71,9 @@ Use `update_polyline` to rename the line. The person can edit its note on their 
 
 Location, visit, trip and history reads also accept `person_id`. Shared
 data follows current sharing levels and blocks; chats require current
-membership. Existing tokens have these reads automatically. See
+membership. Existing tokens have these reads automatically, and
+[`send_message`](../README.md#send-a-message), which sends a text in a chat
+as the person: only at their request. See
 [Correct a visit](../README.md#correct-a-visit) for both ways to identify
 the venue when correcting your own history.
 
@@ -78,7 +82,7 @@ the venue when correcting your own history.
 The tools the server offers, with your token (`ANYWHERE_TOKEN`):
 
 ```bash
-curl -sS --fail-with-body https://anywhere.fenn.chat/mcp \
+curl -sS --fail-with-body https://anywhere.place/mcp \
   -H "Authorization: Bearer $ANYWHERE_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -88,7 +92,7 @@ curl -sS --fail-with-body https://anywhere.fenn.chat/mcp \
 And one call of a tool:
 
 ```bash
-curl -sS --fail-with-body https://anywhere.fenn.chat/mcp \
+curl -sS --fail-with-body https://anywhere.place/mcp \
   -H "Authorization: Bearer $ANYWHERE_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -103,20 +107,20 @@ With OAuth, no token: add Claude's URL, then run `/mcp` in Claude Code,
 choose Anywhere and **Authenticate**, as [Claude](claude.md#claude-code-and-your-own-apps) says.
 
 ```shell
-claude mcp add --transport http --scope user anywhere https://anywhere.fenn.chat/claude/mcp
+claude mcp add --transport http --scope user anywhere https://anywhere.place/claude/mcp
 ```
 
 Or with a personal token:
 
 ```shell
-claude mcp add --transport http --scope user anywhere https://anywhere.fenn.chat/mcp \
+claude mcp add --transport http --scope user anywhere https://anywhere.place/mcp \
   --header "Authorization: Bearer $ANYWHERE_TOKEN"
 ```
 
 ## Claude on the web, desktop and phone
 
 Claude's connectors sign in with OAuth, without a token: add
-`https://anywhere.fenn.chat/claude/mcp` as a custom connector, as
+`https://anywhere.place/claude/mcp` as a custom connector, as
 [Claude](claude.md) says.
 
 ## Cursor
@@ -128,7 +132,7 @@ committed):
 {
   "mcpServers": {
     "anywhere": {
-      "url": "https://anywhere.fenn.chat/mcp",
+      "url": "https://anywhere.place/mcp",
       "headers": { "Authorization": "Bearer anyw_pat_…" }
     }
   }
@@ -149,7 +153,7 @@ storage:
   "servers": {
     "anywhere": {
       "type": "http",
-      "url": "https://anywhere.fenn.chat/mcp",
+      "url": "https://anywhere.place/mcp",
       "headers": { "Authorization": "Bearer ${input:anywhere-token}" }
     }
   }
@@ -166,7 +170,7 @@ The Codex CLI, its IDE extension and the ChatGPT desktop app share
 Give the client the URL, the Streamable HTTP transport (sometimes named
 `http` or `streamable-http`) and the header `Authorization` with the value
 `Bearer anyw_pat_…`, kept the way the client keeps secrets. For OpenClaw:
-`openclaw mcp add anywhere --url https://anywhere.fenn.chat/mcp --transport streamable-http`,
+`openclaw mcp add anywhere --url https://anywhere.place/mcp --transport streamable-http`,
 then the header in its MCP settings. A client that can only launch local
 servers reaches Anywhere through [mcp-remote](https://www.npmjs.com/package/mcp-remote),
 a local bridge, with the header as its `--header` argument.
