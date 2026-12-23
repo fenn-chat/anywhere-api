@@ -1,7 +1,7 @@
 // POST /places: saves a venue tagged wantToGo (the person wants to go), with a note.
-// The outcome is created for a new place, merged when the venue was on the map
-// already. The Idempotency-Key makes a retry safe: retry with the same key,
-// never a new one.
+// 201 creates a place. 200 merges a match. On 409 confirmation_required,
+// verify the pending pin and use update_place on its ID.
+// On a retry, reuse the original Idempotency-Key.
 import { call, type WriteResult } from "./anywhere.ts";
 
 const result = await call<WriteResult>("POST", "/places", {

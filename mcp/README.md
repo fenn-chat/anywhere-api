@@ -21,9 +21,9 @@ Guides: [ChatGPT](chatgpt.md) · [Claude](claude.md) · [Muse](muse.md) ·
 | `get_me` | Who the person is (name, time zone), this token's limits and usage | read-only |
 | `list_places` | Searches the person's places: by tag, words, box, distance, change time | read-only |
 | `get_place` | One place: tags, label, note, origin, visit stats | read-only |
-| `add_place` | Saves a venue or merges it into an existing pin | changes the map, destructive |
+| `add_place` | Saves a venue, merges a match or returns `confirmation_required` for an ambiguous pending pin | changes the map, destructive |
 | `recommend_places` | Recommends places or events from what you know of the person; kept only once checked (found, near, new, relevant) | shows to the person, never saved |
-| `update_place` | Changes a place where it is: its name, position, address, category, tags, note, label or rating | changes the map, destructive |
+| `update_place` | [Confirms a place](../README.md#confirm-the-days-places) or edits its name, position, address, category, tags, note, label or rating | changes the map, destructive |
 | `remove_place` | Takes a saved place off the map | changes the map, destructive |
 | `list_visits` | Visits: in a range, to a place, or in a box | read-only |
 | `correct_visit` | Moves one of your visits to the correct venue or a place on your map | changes visit history, destructive |

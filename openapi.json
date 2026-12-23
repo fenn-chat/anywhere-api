@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Anywhere agent API",
-    "version": "2.8.0",
+    "version": "2.14.0",
     "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, and messages sent); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. GET answers carry an ETag (If-None-Match gives 304 while it holds); `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, or a message.",
     "contact": {
       "name": "Anywhere agent API",
@@ -591,7 +591,7 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Only these: saved (saved without a tag), unconfirmed (the yellow ?: venue to confirm)",
+            "description": "Use saved for untagged saved places or unconfirmed for yellow question marks. Check kind before confirming with update_place.",
             "schema": {
               "type": "string",
               "enum": [
@@ -726,7 +726,7 @@
           "Places"
         ],
         "summary": "Save a place",
-        "description": "Saves a venue on the person's map, with tags (favorite, wantToGo, the person's own) and a note. A venue already on the map (same provider id, or same name within 100 m) is never added twice: that place adds the request's tags to its own, and takes the note. The person is told, and can undo it.",
+        "description": "Save a venue with optional tags and a note. Matches gain the tags and supplied note. If no match exists but a pending saved pin has the same normalized name within 100 m, confirmation_required means verify it and use update_place on its ID. Never add a replacement.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -818,7 +818,7 @@
                     ]
                   },
                   "provider_ids": {
-                    "description": "The venue's ids, primary first: one already on the map makes this that place",
+                    "description": "The venue's provider IDs, primary first. A guessed candidate's ID alone cannot identify an unconfirmed pin.",
                     "maxItems": 8,
                     "type": "array",
                     "items": {
@@ -979,7 +979,7 @@
           "Places"
         ],
         "summary": "Change a place",
-        "description": "Edits a place where it is: never remove and add it again. A saved place takes a name, a position (lat, lng), an address, a category, tags, a note and a rating; the person can undo it. A visited pin takes a name, for every stay there, and a home, work or school label; correct_visit moves one stay.",
+        "description": "Edit the original ID. To confirm a verified saved venue, send confirm set to true. Other edits leave it pending. Saved edits support Undo. For a visited pin, send its name to confirm all stays. Check outcome, place.id and place.unconfirmed. Never add or delete a pin to confirm it.",
         "parameters": [
           {
             "name": "place_id",
@@ -1013,10 +1013,15 @@
                     ]
                   },
                   "name": {
-                    "description": "A new name",
+                    "description": "Set the venue name. Sending the displayed name confirms a visited place. A saved place requires explicit confirmation.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "confirm": {
+                    "description": "Set to true only after verifying a saved venue, including an import. Keeps its ID and all fields you omit. Can be sent alone or with edits. Omit for visited places.",
+                    "type": "boolean",
+                    "const": true
                   },
                   "lat": {
                     "description": "With lng, where a saved place stands now: its pin moves there, and it stays the same place (its id, link, tags, note and visits)",
@@ -1875,7 +1880,7 @@
                         ]
                       },
                       "provider_ids": {
-                        "description": "The venue's ids, primary first: one already on the map makes this that place",
+                        "description": "The venue's provider IDs, primary first. A guessed candidate's ID alone cannot identify an unconfirmed pin.",
                         "maxItems": 8,
                         "type": "array",
                         "items": {
@@ -5750,7 +5755,7 @@
           },
           "unconfirmed": {
             "type": "boolean",
-            "description": "Shown with a yellow ? on the map: which venue it is waits for the person's confirmation"
+            "description": "A yellow question mark means the venue still needs confirmation. Once verified, use update_place with confirm set to true for saved places or name for visited places."
           },
           "label": {
             "anyOf": [
@@ -7700,7 +7705,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be made: the edit requires a saved place (not_saved), a label needs visits (not_visited), a visit correction cannot link its destination (place_link_limit) or recount the stays (visit_history_unavailable), too many tags (too_many_tags), a deleted tag (tag_deleted), a standard tag renamed or removed (standard_tag), a conversation of two where one blocked the other (cannot_post), or an Idempotency-Key reused for another request (idempotency_conflict)",
+        "description": "The change cannot be made: a nearby unconfirmed place needs review (confirmation_required), the edit requires a saved place (not_saved), a label needs visits (not_visited), a visit correction cannot link its destination (place_link_limit) or recount the stays (visit_history_unavailable), too many tags (too_many_tags), a deleted tag (tag_deleted), a standard tag renamed or removed (standard_tag), a conversation of two where one blocked the other (cannot_post), or an Idempotency-Key reused for another request (idempotency_conflict)",
         "content": {
           "application/json": {
             "schema": {

@@ -3,6 +3,8 @@
 // changes: add_tags, remove_tags (its other tags stay), rating, note, name,
 // lat and lng (the pin moves), address, category, or label (home, work,
 // school). A visited place accepts name and label.
+// To confirm a verified saved venue, send {"confirm": true} on its ID.
+// Check that place.unconfirmed is false in the response.
 // Usage: node update_place.ts <place_id>
 import { call, placePath, type WriteResult } from "./anywhere.ts";
 

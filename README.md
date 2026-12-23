@@ -22,6 +22,7 @@ work for both. OAuth tokens are restricted to the MCP resource.
 - [Quick start](#quick-start)
 - [Set up your agent](#set-up-your-agent)
 - [Keep important places up to date](#keep-important-places-up-to-date)
+- [Confirm the day's places](#confirm-the-days-places)
 - [Correct a visit](#correct-a-visit)
 - [Tags and ratings](#tags-and-ratings)
 - [Draw a temporary map line](#draw-a-temporary-map-line)
@@ -44,7 +45,7 @@ work for both. OAuth tokens are restricted to the MCP resource.
 | Save a place | `POST /places` | `add_place` | [curl](examples/curl/add_place.sh) · [Python](examples/python/add_place.py) · [TypeScript](examples/typescript/add_place.ts) |
 | Recommend places from what you know of the person (checked before they show) | `POST /recommendations` | `recommend_places` | [curl](examples/curl/recommend_places.sh) · [Python](examples/python/recommend_places.py) · [TypeScript](examples/typescript/recommend_places.ts) |
 | Read a place | `GET /places/{place_id}` | `get_place` | [curl](examples/curl/get_place.sh) · [Python](examples/python/get_place.py) · [TypeScript](examples/typescript/get_place.ts) |
-| Change a place where it is: name, position, address, category, tags, note, label, rating | `PATCH /places/{place_id}` | `update_place` | [curl](examples/curl/update_place.sh) · [Python](examples/python/update_place.py) · [TypeScript](examples/typescript/update_place.ts) |
+| Confirm a place or edit its name, position, address, category, tags, note, label or rating | `PATCH /places/{place_id}` | `update_place` | [curl](examples/curl/update_place.sh) · [Python](examples/python/update_place.py) · [TypeScript](examples/typescript/update_place.ts) |
 | Take a place off the map | `DELETE /places/{place_id}` | `remove_place` | [curl](examples/curl/remove_place.sh) · [Python](examples/python/remove_place.py) · [TypeScript](examples/typescript/remove_place.ts) |
 | A place's visits | `GET /places/{place_id}/visits` | `list_visits` with `place_id` | [curl](examples/curl/list_place_visits.sh) · [Python](examples/python/list_place_visits.py) · [TypeScript](examples/typescript/list_place_visits.ts) |
 | Visits: by time, place or area | `GET /visits` | `list_visits` | [curl](examples/curl/list_visits.sh) · [Python](examples/python/list_visits.py) · [TypeScript](examples/typescript/list_visits.ts) |
@@ -110,8 +111,8 @@ What each takes and answers, field by field, is in [`openapi.json`](openapi.json
   location. Notes, provider, calendar metadata and links stay private and
   are `null` for shared events.
 - **Changes** go to the person's map at once, and the person can undo each
-  saved-place change in the app. Saving a venue already on the map (the same Apple Maps or
-  Google id, or the same name within 100 m) never adds it twice.
+  saved-place change in the app. Use the existing ID to
+  [confirm a pending place](#confirm-the-days-places).
 
 ## Quick start
 
@@ -149,9 +150,11 @@ Connect through the agent's [MCP guide](#mcp), then give it a standing request:
 > preserving what is already there. Apply my corrections. For map-related
 > requests, prefer showing the result in Anywhere on my phone: use open_map
 > to send a notification with the camera centered and zoomed on the relevant
-> area, or opening one of my places. Then say "I added those to your map:"
-> with each place you added or updated, linked to its url (it opens the place
-> in Anywhere), or, if you added none, "I couldn't add any."
+> area, or opening one of my places. When you can verify a pending place,
+> use update_place on its existing ID with confirm set to true for a saved
+> place or the venue name for a visited place. Never add a replacement.
+> Check the result and link each place by its url. Tell me which places
+> you added, updated or confirmed and which still need review.
 
 The app's **Copy prompt** contains instructions, never a credential. ChatGPT,
 Claude, Muse and Grok Bot sign in through the browser. For other agents, **Copy access key**
@@ -179,8 +182,9 @@ An agent following that standing request should:
    (`favorite`), one they want to go to (`wantToGo`), or a tag of theirs. Use an `Idempotency-Key` for retries.
 3. Reuse existing place ids. Use `update_place` (`PATCH /places/{place_id}`)
    for changed names, positions, addresses, notes, tags or supported labels. Preserve existing
-   notes and preferences unless the new information changes them. Saving
-   again can merge a venue, but a supplied note replaces its previous note.
+   notes and preferences unless the new information changes them. If an
+   edit fails or leaves a place pending, keep the original pin and
+   [check its confirmation status](#confirm-the-days-places).
 4. When the person shares another important place, add it. When they share
    useful new information about an existing place, read its current note
    and merge in the new information, preserving the rest. `note` replaces
@@ -210,6 +214,41 @@ The prompt is a standing instruction, not a background job: future updates
 depend on the agent receiving the information and retaining the instruction.
 If an agent keeps a local copy, use the [incremental sync contract](#pages)
 to refresh it, including removed ids, before relying on it.
+
+## Confirm the day's places
+
+`list_places` with `status=unconfirmed` (`GET /places?status=unconfirmed`)
+finds the yellow question marks on the map. Verify the venue first. If
+the evidence is ambiguous, leave the pin pending. Otherwise, check
+the pin's `kind` and call `update_place` on the existing ID.
+
+- **Saved**, including imports and screenshots. Send `{"confirm": true}`
+  to `PATCH /places/{place_id}`. You can include edits in the same request.
+  A name or note alone leaves the pin pending. Confirmation preserves the
+  ID, link, provider IDs, visits and every field you omit. The person can
+  undo the change in the app.
+- **Visited**. Send `name` to confirm the venue for all stays, even if
+  the displayed name is already correct. To move a single stay, use
+  [`correct_visit`](#correct-a-visit). Sending `confirm` on a visited
+  place returns `409 not_saved`.
+
+To confirm a verified import over MCP, pass these arguments to `update_place`.
+
+```json
+{"place_id": "<existing saved place ID>", "confirm": true}
+```
+
+Check the returned `outcome`, `place.id` and `place.unconfirmed`. Report
+confirmation only when the original ID comes back with `unconfirmed: false`.
+The first confirmation returns `updated`. Repeating just the confirmation
+returns `unchanged`. When editing a saved place, omit `confirm` to leave
+its status alone. Any value other than `true` returns `400 invalid_request`.
+
+Never add or delete a pin to confirm it. A pending place can match a save
+by its own provider ID. An ID from a suggested venue alone is insufficient.
+If no place matches and a pending pin has the same normalized name within
+100 m, `add_place` returns `409 confirmation_required` without creating a
+copy. Look up the pending pin and verify it before updating it.
 
 ## Correct a visit
 
@@ -498,7 +537,8 @@ agents:
 | 404 | `conversation_not_found` | No such conversation with your current membership |
 | 404 | `not_found` | No such path |
 | 405 | `method_not_allowed` | The path takes other methods (`Allow` names them) |
-| 409 | `not_saved` | A `visited` place takes a name and label. Save it first (`POST /places`) to edit its position, address, category, note, rating or tags. Only the person hides it. |
+| 409 | `confirmation_required` | A nearby pending pin may be the same venue. Find and verify it before using `update_place` on its ID. |
+| 409 | `not_saved` | A `visited` place accepts a name and label. Use `name` to confirm it. Only saved places take `confirm`, position, address, category, note, rating or tags. |
 | 409 | `not_visited` | Only a place the person has been to takes a label |
 | 409 | `visit_history_unavailable` | The existing stays at the source or destination could not be read to update visit totals |
 | 409 | `place_link_limit` | The destination saved place has reached its limit of linked visited places |
@@ -579,15 +619,16 @@ GET answers also carry an `ETag`: send it back as `If-None-Match` to get
 - **Tags and labels**: `tags` lists a place's tag ids, `favorite` and
   `wantToGo` (the standard ones) first, `[]` for none; `label` is `home`,
   `work`, `school` or `null`;
-  `unconfirmed` places wait for the person to confirm which venue they are
-  (a yellow "?" on their map). Ids are opaque strings.
+  `unconfirmed` places show a yellow question mark until the venue is
+  [confirmed](#confirm-the-days-places). IDs are opaque strings.
 - **Text** limits count UTF-16 code units: a name 200, an address 500, a
   note 4,000, a search 200. A blank or `null` note clears it.
 - **Saving twice.** `POST /places` takes an `Idempotency-Key` header (a
   UUID): a retry with the same key and the same body within a day answers the
   first response again (`Idempotent-Replayed: true`) without a second change.
-  It answers `201 Created` for a new place and `200` when the venue was on
-  the map already (`outcome: merged`).
+  A new place returns `201 Created`. A match returns `200` with
+  `outcome: merged`. An ambiguous pending match returns
+  [`409 confirmation_required`](#confirm-the-days-places).
 - Answers are the person's data: `Cache-Control: private, no-store`. Never
   cache or share them beyond what the person asked for.
 

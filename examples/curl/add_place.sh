@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # POST /places: saves a venue tagged wantToGo (the person wants to go), with a note.
-# 201 for a new place, 200 when the venue was on the map already. The
-# Idempotency-Key makes a retry safe: retry with the same key, never a new one.
+# 201 creates a place. 200 merges a match. On 409 confirmation_required,
+# verify the pending pin and use update_place on its ID.
+# On a retry, reuse the original Idempotency-Key.
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token (anyw_pat_…)}"
 API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"

@@ -4,6 +4,16 @@ The agent API's changes, newest first. The version is `info.version` in
 [`openapi.json`](openapi.json); paths stay under `/v1` while every change is
 compatible.
 
+## 2.14.0
+
+- **Confirm a saved venue.** Pass `confirm: true` to
+  [`update_place`](README.md#confirm-the-days-places) on the existing ID,
+  alone or alongside edits. This includes imported places and screenshots.
+  A name alone still confirms only a visited place.
+- **Prevent duplicate pins.** If no place matches and a pending pin has
+  the same normalized name within 100 m, `add_place` now returns
+  `409 confirmation_required`. Verify and update the original pin.
+
 ## 2.8.0
 
 - **Edit a place where it is (2026-12-05)**: `update_place`
