@@ -1,8 +1,8 @@
 // PATCH /places/{place_id}: the person loves a saved place now: it takes the
 // favorite tag in place of wantToGo, five stars and a note. Give only what
 // changes: add_tags, remove_tags (its other tags stay), rating, note, name,
-// lat and lng (the pin moves), address, category, or label (home, work,
-// school). A visited place accepts name and label.
+// lat and lng (the pin moves), address, category, or label (home, stay,
+// work, school). A visited place accepts name and label.
 // To confirm a verified saved venue, send {"confirm": true} on its ID.
 // Check that place.unconfirmed is false in the response.
 // Usage: node update_place.ts <place_id>

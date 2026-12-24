@@ -41,6 +41,21 @@ person's own tags for real. The last two take the tag id returned by
 neither renamed nor removed). Tag changes have no Undo action; deleting a
 tag keeps its places.
 
+The Club examples make, change and delete a Club for real: `create_club`
+prints its id, which the others take, or its tag (`@canalsunday`). Those that
+[always ask the person](../README.md#make-a-club) print what would happen
+first. The Python and TypeScript ones then wait for a yes in the terminal. The
+curl ones change nothing until their last argument says what the person was
+shown and agreed to. The curl ones for an edit also take the Club's revision,
+from `get_club`.
+
+The watch examples register a watch on a friend's arrival at one of the
+person's places (`create_watch <person_id> <place_id>`, with ids from
+`list_friends` and `list_places`), list the watches, read what fired
+(`list_events [after]`, which prints the cursor to pass next time) and stop
+a watch (`delete_watch <watch_id>`).
+[Get a callback when someone arrives or leaves](../README.md#get-a-callback-when-someone-arrives-or-leaves).
+
 The `open_map` examples use a camera. To show a line instead, send its
 `polyline_id` as the only map target. A tap opens that line and its details.
 [Map view examples](../README.md#show-map-results-on-your-phone). `sent` means the push
@@ -50,13 +65,14 @@ push target was found. Neither confirms that the app opened.
 The Python and TypeScript examples share a small client,
 [`python/anywhere.py`](python/anywhere.py) and
 [`typescript/anywhere.ts`](typescript/anywhere.ts): the token's header,
-errors as `AnywhereError` with the API's code, pages followed through
-`next_cursor`, and, in TypeScript, the answers' types. Copy it into your own
+errors as `AnywhereError` with the API's code and details, pages followed
+through `next_cursor`, a yes asked where the API wants one, and, in
+TypeScript, the answers' types. Copy it into your own
 project as a start.
 
 `ANYWHERE_API_URL`, if set, replaces the API's address
-(`https://anywhere.place/api/v1`). Every example here runs against the
-API in Anywhere's own tests.
+(`https://api.anywhere.place/api/v1`). Every example here was run against this
+version of the API.
 
 Read your chats with `list_conversations`, then pass a returned id to
 `list_messages` to read that conversation’s retained history. The conversation

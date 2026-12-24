@@ -7,7 +7,7 @@
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token (anyw_pat_…)}"
 : "${1:?usage: ./send_message.sh <conversation_id> [text]}"
-API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"
+API="${ANYWHERE_API_URL:-https://api.anywhere.place/api/v1}"
 CONVERSATION=$(jq -rn --arg id "$1" '$id | @uri')
 
 curl -sS --fail-with-body -w '\n' -X POST "$API/conversations/$CONVERSATION/messages" \

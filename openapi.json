@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Anywhere agent API",
-    "version": "2.14.0",
-    "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, and messages sent); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. GET answers carry an ETag (If-None-Match gives 304 while it holds); `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, or a message.",
+    "version": "2.15.0",
+    "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://api.anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Watches.** A watch calls back when someone arrives at, or leaves, a place or a geofence: the person, or a friend whose sharing already gives the person their location. It fires on the stays their phone confirms, never on a drive-by, into this connection's inbox (GET /events, kept 30 days) and, signed, to its callback_url. Every watch ends: at its expires_at, 30 days ahead at most; a person has 5 at once.\n\n**Clubs.** A Club is an ordered collection of places, lines and areas its creator shows on Anywhere's map. An agent makes one whole in one call, edits it against the revision it read, and asks the person each time before anything reaches other people or cannot be undone: such a request is refused with confirmation_required until `confirmed` says what they were shown. A connection made before Clubs reads them, and changes them once the person allows it in the app.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, messages sent, watches registered and deleted); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, or a message.",
     "contact": {
       "name": "Anywhere agent API",
       "url": "https://github.com/fenn-chat/anywhere-api"
@@ -19,7 +19,7 @@
   },
   "servers": [
     {
-      "url": "https://anywhere.place/api/v1"
+      "url": "https://api.anywhere.place/api/v1"
     }
   ],
   "security": [
@@ -63,6 +63,14 @@
     {
       "name": "Tags",
       "description": "The tags of the person's places: the standard favorite and wantToGo, and their own"
+    },
+    {
+      "name": "Watches",
+      "description": "Callbacks on arrivals and departures: the person's own, or a friend's who shares their location, at a place or in a geofence"
+    },
+    {
+      "name": "Clubs",
+      "description": "Collections of places, lines and areas the person makes and shows: alone, to chosen friends, by link or in public"
     }
   ],
   "paths": {
@@ -102,14 +110,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -117,9 +117,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -298,14 +295,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -313,9 +302,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -533,14 +519,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -548,9 +526,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -687,14 +662,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -702,9 +669,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -937,14 +901,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -952,9 +908,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -1134,14 +1087,15 @@
                     }
                   },
                   "label": {
-                    "description": "home, work or school, or null for none of them: only a place the person has been to takes one. A place on the map for its label alone (too short a stay for a pin) leaves it without one: outcome removed",
+                    "description": "home (their main home), stay (another place they sleep at: a hotel, a rental, family's or a friend's), work or school, or null for none of them: only a place the person has been to takes one. A place on the map for its label alone (too short a visit for a pin) leaves it without one: outcome removed",
                     "anyOf": [
                       {
                         "type": "string",
                         "enum": [
                           "home",
                           "work",
-                          "school"
+                          "school",
+                          "stay"
                         ]
                       },
                       {
@@ -1596,14 +1550,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1611,9 +1557,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -1640,7 +1583,7 @@
           "History"
         ],
         "summary": "List the person's visits",
-        "description": "Visits, newest first, optionally overlapping from/to, at place_id or within bbox. Omit person_id for your own visits; another account requires history sharing. Shared visits expose visited places only. Follow next_cursor for older history.",
+        "description": "Visits, newest first, each with the nights slept there, optionally overlapping from/to, at place_id or within bbox. Omit person_id for your own visits; another account requires history sharing. Shared visits expose visited places only. Follow next_cursor for older history.",
         "parameters": [
           {
             "name": "person_id",
@@ -1737,14 +1680,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1752,9 +1687,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2034,14 +1966,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2049,9 +1973,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2154,14 +2075,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2169,9 +2082,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2215,14 +2125,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2230,9 +2132,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2394,8 +2293,8 @@
         "tags": [
           "Friends"
         ],
-        "summary": "Read the locations shared with the person",
-        "description": "Lists friends sharing location, history or calendar with this account, their sharing levels and available shared locations. Use an id as person_id for location, history or calendar reads. Blocks and revoked shares take effect immediately. Follow next_cursor for more.",
+        "summary": "Read the person's friends",
+        "description": "Lists every friend of this account, by id, with what each shares: their sharing levels and available shared locations. One who shares nothing has both levels off and no location. Use an id as person_id for the location, history or calendar they share, or to name them in a Club. Blocks and revoked shares take effect immediately. Follow next_cursor for more.",
         "parameters": [
           {
             "name": "limit",
@@ -2424,14 +2323,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2439,9 +2330,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2541,14 +2429,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2556,9 +2436,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2625,14 +2502,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2640,9 +2509,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2742,14 +2608,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2757,9 +2615,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2901,14 +2756,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "The answer's version: send it as If-None-Match to get 304 while it holds",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2916,9 +2763,6 @@
                 }
               }
             }
-          },
-          "304": {
-            "description": "Not modified: the If-None-Match ETag still holds"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -3142,6 +2986,2692 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/watches": {
+      "get": {
+        "operationId": "list_watches",
+        "tags": [
+          "Watches"
+        ],
+        "summary": "List the watches",
+        "description": "Every watch still watching for this person, whichever agent registered it: who and where, an arrival or a departure, once or at every stay, from when, until when, its action, its note and its status.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_watch",
+        "tags": [
+          "Watches"
+        ],
+        "summary": "Watch for an arrival or a departure",
+        "description": "Registers a callback for when someone arrives at, or leaves, a place or a geofence: the person (omit person_id) or a friend sharing their location with them. Fires on stays their phone confirms, never a drive-by. At most 5 at once, each with a note and an expiry. Read what fires with list_events.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request (a UUID): a retry with the same key and the same input answers the first response again, without a second change",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "person_id": {
+                    "description": "Who to watch: a friend from list_friends whose sharing gives the person their location (live or history). Omit to watch the person themselves",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "place_id": {
+                    "description": "The place watched: one from list_places, or one of the watched friend's own from their shared history (list_visits with person_id). Give either place_id or geofence",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "geofence": {
+                    "description": "A circle watched, for somewhere that is no place on the map (an airport, a city). Give either geofence or place_id",
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lng": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "radius_m": {
+                        "type": "number",
+                        "minimum": 50,
+                        "maximum": 100000,
+                        "description": "Meters around the point, 50 to 100000"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "radius_m"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": [
+                      "arrives",
+                      "leaves"
+                    ],
+                    "description": "arrives: a stay begins there, as their phone confirms it (never a drive-by). leaves: a stay there ends"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "repeat"
+                    ],
+                    "description": "once: the watch ends with its first event. repeat: an event for every stay until expires_at"
+                  },
+                  "starts_at": {
+                    "description": "Register now, watch later: no arrival or departure the phone records before this time fires (2026-12-14T08:00:00Z). Now by default",
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the watch ends, always given: a future date-time with its offset, at most 30 days ahead"
+                  },
+                  "action": {
+                    "description": "What to do when it fires, in words for whoever reads the event (\"tell her the keys are under the mat\"): returned with each event for you to act on, never run by Anywhere",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "callback_url": {
+                    "description": "An https URL each event is also POSTed to, signed with the answer's callback_secret. Events are kept for list_events either way",
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why this watch exists, in a sentence the person would recognize (\"Tell me when Grace lands\"): list_watches shows it and each event carries it"
+                  }
+                },
+                "required": [
+                  "event",
+                  "mode",
+                  "expires_at",
+                  "note"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "place_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "geofence"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created (Location names it)",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/watches/{watch_id}": {
+      "delete": {
+        "operationId": "delete_watch",
+        "tags": [
+          "Watches"
+        ],
+        "summary": "Stop a watch",
+        "description": "Deletes a watch: nothing more fires. The events it already fired stay in list_events.",
+        "parameters": [
+          {
+            "name": "watch_id",
+            "in": "path",
+            "required": true,
+            "description": "A watch's id, from create_watch or list_watches",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchRemoval"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "list_events",
+        "tags": [
+          "Watches"
+        ],
+        "summary": "Read the watch events",
+        "description": "This connection's inbox: the events its watches fired, oldest first, each with who arrived or left, the place, the visit and the watch's action to act on. Pass the answer's cursor as after next time for what is new. Events are kept 30 days.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The `cursor` of your previous list_events answer: only the events after it. Omit for every event still kept",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Items per page, at most 200",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchEventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs": {
+      "get": {
+        "operationId": "list_clubs",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List and search Clubs",
+        "description": "A Club is an ordered collection of places, lines and areas that its creator shows on Anywhere's map, alone, with chosen people, by link or in public. Without a query: the Clubs the person made, contributes to, subscribed to or whose chat they joined, in their order. With one: theirs that match, then public Clubs by name, tag, creator or place. While has_more is true, pass the id of the last Club as after, or search with more precise words. Say who made a Club and what it would add before you offer to subscribe the person.",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Words of a name, a tag, a creator or a place, each matched from its start. A search finds what a public Club is called or holds, not what it is about: try the words its creator would use",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "near",
+            "in": "query",
+            "required": false,
+            "description": "lat,lng: the nearest first among those that match as well",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Without a query, the id of a Club: those after it",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "50 when left out",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Create a Club",
+        "description": "A Club is an ordered collection of places, lines and areas that its creator shows on Anywhere's map, alone, with chosen people, by link or in public. Creates a private one: only the person can open it until they decide otherwise. Give it its places, lines and areas in the same call, in the order to browse them, so nothing is made halfway. Show the person what it will hold before you create it. It is on their map once it is made; publish_club and set_club_access answer the url that opens it for others. If the tag is taken, the answer suggests a free one.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Its name",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "tag": {
+                    "type": "string",
+                    "description": "Its address, after the @: lowercase letters, digits and underscores. Left out: made from the name",
+                    "minLength": 3,
+                    "maxLength": 31
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One line about it",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "category": {
+                    "type": "string",
+                    "description": "Where Discover lists it",
+                    "enum": [
+                      "food",
+                      "outdoors",
+                      "photos",
+                      "events",
+                      "games"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "The color of its lines, areas and pins",
+                    "enum": [
+                      "coral",
+                      "amber",
+                      "green",
+                      "teal",
+                      "blue",
+                      "violet",
+                      "pink",
+                      "graphite"
+                    ]
+                  },
+                  "icon": {
+                    "$ref": "#/components/schemas/ClubArtwork",
+                    "description": "Its icon"
+                  },
+                  "messages": {
+                    "type": "boolean",
+                    "description": "Whether its subscribers may write to its creator. On from the start"
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ClubPlaceDraft"
+                    },
+                    "description": "Its places, lines and areas, in order. A Club holds 200",
+                    "maxItems": 200
+                  },
+                  "preview": {
+                    "type": "boolean",
+                    "description": "Checks it all and answers what it would leave, without saving. Use it to show the person before they say yes"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "With preview: what it would be",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPreview"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created (Location names it)",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}": {
+      "get": {
+        "operationId": "get_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Read a Club",
+        "description": "Its card, who may open it, and its places in order with what each shows. To its editors, its revision too, which every edit names. A line or an area comes with its number of points: name it in place_ids for the points themselves. To its editors too: under_review says what a report hid while a person at Anywhere checks it, suspended why the whole Club is closed, and listing_gone which place links a venue no longer listed. Ask the person about that one, then give it another venue in provider_ids, an ended time, or take it out. Fields without a value are left out.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, its tag such as @parisramen, or its link. In a path, the end of the link: l3w2esleiqqz5atz for https://anywhere.place/c/l3w2esleiqqz5atz",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "place_ids",
+            "in": "query",
+            "required": false,
+            "description": "Only these places, by their ids, separated by commas, with every point of their lines and areas",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Change a Club's card",
+        "description": "Changes its name, tag, description, category, color, icon, cover, or whether subscribers may write to its creator. Only what you send changes. The person can take it back for 30 days, in Anywhere or with undo_club_edit.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The revision you prepared this against, from get_club or from your last change. If somebody changed the Club since, nothing is saved and the answer is revision_conflict"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Its name",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "tag": {
+                    "type": "string",
+                    "description": "Its address, after the @: lowercase letters, digits and underscores. Its creator's to change",
+                    "minLength": 3,
+                    "maxLength": 31
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "One line about it"
+                  },
+                  "category": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "outdoors",
+                          "photos",
+                          "events",
+                          "games"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where Discover lists it"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "The color of its lines, areas and pins",
+                    "enum": [
+                      "coral",
+                      "amber",
+                      "green",
+                      "teal",
+                      "blue",
+                      "violet",
+                      "pink",
+                      "graphite"
+                    ]
+                  },
+                  "icon": {
+                    "$ref": "#/components/schemas/ClubArtwork",
+                    "description": "Its icon"
+                  },
+                  "cover": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ClubPhotoRef"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The photo at the top of its card"
+                  },
+                  "messages": {
+                    "type": "boolean",
+                    "description": "Whether its subscribers may write to its creator. On from the start. Its creator's to change"
+                  },
+                  "preview": {
+                    "type": "boolean",
+                    "description": "Checks it all and answers what it would leave, without saving. Use it to show the person before they say yes"
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ClubWriteResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ClubPreview"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Delete a Club",
+        "description": "Removes a Club, its places and its chat for everyone, for good. Its creator's alone. Always asks: say what is lost.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          },
+          {
+            "name": "confirmed",
+            "in": "query",
+            "required": false,
+            "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubRemoval"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/posts": {
+      "get": {
+        "operationId": "list_club_posts",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Read a Club's chat",
+        "description": "The posts of a Club's community chat, newest first, with their reactions. Only its editors post. For older ones, pass the id of the last post as before while has_more is true.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, its tag such as @parisramen, or its link. In a path, the end of the link: l3w2esleiqqz5atz for https://anywhere.place/c/l3w2esleiqqz5atz",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The id of a post: those older than it",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "20 when left out",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPostPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_to_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Post in a Club's chat",
+        "description": "Posts in the community chat, under the person's own name, to everyone who opens it. Always asks: show them the exact words.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The words, line breaks kept",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "photos": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ClubPhotoRef"
+                    },
+                    "description": "Photos of this Club to post",
+                    "maxItems": 8
+                  },
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place it is about, by its id"
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPosted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/stats": {
+      "get": {
+        "operationId": "get_club_stats",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Read a Club's Insights",
+        "description": "How often its places were opened, its subscribers, the past seven days, and the views of each place. For its creator and contributors alone. It counts, and never says who.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "required": false,
+            "description": "Whose days these are, such as Europe/Paris. Left out: the person's",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubStats"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/places": {
+      "post": {
+        "operationId": "edit_club_places",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Change a Club's places",
+        "description": "Adds, changes, removes and orders the places, lines and areas of a Club in one transaction: all of it, or none. A place with an id is changed, only in the fields you send. One without is added. Send them all in one call: people hear of one change. Removing always asks the person first. Everything else can be taken back for 30 days, in Anywhere or with undo_club_edit.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The revision you prepared this against, from get_club or from your last change. If somebody changed the Club since, nothing is saved and the answer is revision_conflict"
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ClubPlaceChange"
+                    },
+                    "description": "Places to add, and places to change",
+                    "maxItems": 200
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "A place's id"
+                    },
+                    "description": "Places to remove. Always asks the person",
+                    "maxItems": 200
+                  },
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "A place's id"
+                    },
+                    "description": "The places to put first, in this order. The others follow as they were",
+                    "maxItems": 200
+                  },
+                  "preview": {
+                    "type": "boolean",
+                    "description": "Checks it all and answers what it would leave, without saving. Use it to show the person before they say yes"
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ClubWriteResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ClubPreview"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/places/{place_id}/time": {
+      "put": {
+        "operationId": "set_club_time",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Set a place's time",
+        "description": "Puts a wait, a countdown, a program or an end on a place, with the moment it was true. It replaces the time the place shows, or comes first on it. One of wait_minutes, countdown, schedule and ended goes with the label. Anywhere takes one update every 5 minutes for each place: too_often says when the next can go. It names no revision, since the latest value stands.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "place_id",
+            "in": "path",
+            "required": true,
+            "description": "The place, by its id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "description": "What it is about, such as Wait for a seat or Next batch",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "note": {
+                    "type": "string",
+                    "description": "A line under it",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "wait_minutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "description": "How long the wait is. After an hour it shows grey, with its age, until a new one comes"
+                  },
+                  "countdown": {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "description": "The moment it counts to, a date-time with its offset",
+                        "format": "date-time"
+                      },
+                      "end_words": {
+                        "type": "string",
+                        "description": "What it says once there, such as Now playing",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "until": {
+                        "type": "string",
+                        "description": "When it is over, a date-time with its offset",
+                        "format": "date-time"
+                      },
+                      "cancelled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "to"
+                    ],
+                    "description": "Counts down to one moment"
+                  },
+                  "schedule": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "What is on",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "starts_at": {
+                          "type": "string",
+                          "description": "Its start, a date-time with its offset",
+                          "format": "date-time"
+                        },
+                        "ends_at": {
+                          "type": "string",
+                          "description": "Its end, a date-time with its offset",
+                          "format": "date-time"
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "title",
+                        "starts_at"
+                      ]
+                    },
+                    "description": "A day's program, counting to its next one",
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "ended": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "It is over"
+                  },
+                  "true_at": {
+                    "type": "string",
+                    "description": "When this was true. Left out: now. Never the time you send it if you read it earlier, a date-time with its offset",
+                    "format": "date-time"
+                  },
+                  "widget_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Which one, for a place that shows several times"
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ClubTooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/photos": {
+      "post": {
+        "operationId": "add_club_photo",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Add a photo to a Club",
+        "description": "Brings a photo to a Club, from a public https address or from a file. It shows nowhere until you use its id: edit_club_places puts it in a place's photos or as its artwork, update_club on the cover or as the icon, post_to_club in a post. The Club has to be there first. Anywhere takes JPEG, PNG and WebP of up to 5 MB (a lossless or see-through WebP goes as a PNG), and leaves out what came with it, such as where it was taken. photo_too_heavy says the weight: send a lighter copy, 2048 pixels on its longest side. Use pictures the person may share.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Where the photo is, on the public web, over https. Left out: the answer has an upload address, good for 15 minutes, to PUT the file to as it is, with no other header. The photo's id is good once the file is there",
+                    "maxLength": 2048
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPhotoResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ClubPhotoTooHeavy"
+          },
+          "422": {
+            "$ref": "#/components/responses/ClubPhotoRefused"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/undo": {
+      "post": {
+        "operationId": "undo_club_edit",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Take back an edit of a Club",
+        "description": "Puts back what one edit changed, and leaves what changed elsewhere since. It takes the edit_id an edit answered, up to 30 days later. If somebody changed the same things again, nothing moves.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "edit_id": {
+                    "type": "string",
+                    "description": "The edit_id of the edit to take back"
+                  }
+                },
+                "required": [
+                  "edit_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/publish": {
+      "post": {
+        "operationId": "publish_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Publish a Club",
+        "description": "Makes it public: listed in Discover, open to anyone. Its creator's alone. Always asks: show the person its name, its tag, its number of places and whether subscribers can write to them.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The revision you prepared this against, from get_club or from your last change. If somebody changed the Club since, nothing is saved and the answer is revision_conflict"
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/access": {
+      "put": {
+        "operationId": "set_club_access",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Change who can open a Club",
+        "description": "For its creator alone, its contributors keep it either way. Narrowing it, or a new link, takes the Club from whoever may no longer open it. Always asks: say who loses it. To make it public, use publish_club.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The revision you prepared this against, from get_club or from your last change. If somebody changed the Club since, nothing is saved and the answer is revision_conflict"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "description": "only_me: its creator and contributors. selected: the friends you name, a forwarded link opens for nobody else. link: whoever has its link",
+                    "enum": [
+                      "only_me",
+                      "selected",
+                      "link"
+                    ]
+                  },
+                  "people": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "A friend's id, from list_friends"
+                    },
+                    "description": "With selected: everybody who may open it. Left out: those already named",
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "new_link": {
+                    "type": "boolean",
+                    "description": "Replaces its link: whoever came by the old one loses the Club"
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "revision",
+                  "audience"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/contributors": {
+      "post": {
+        "operationId": "invite_contributor",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Invite a contributor",
+        "description": "Asks a friend to help with a Club. Once they accept, they edit its places and post, with their own agent. Who can open it, the team, private messages and live location stay with its creator. Always asks.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "description": "A friend's id, from list_friends"
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "person_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/contributors/{person_id}": {
+      "delete": {
+        "operationId": "remove_contributor",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Remove a contributor",
+        "description": "Takes the right to edit a Club from somebody, or an invitation back. What they added stays. Always asks.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "person_id",
+            "in": "path",
+            "required": true,
+            "description": "Their id, from get_club's contributors",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          },
+          {
+            "name": "confirmed",
+            "in": "query",
+            "required": false,
+            "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/posts/{post_id}": {
+      "delete": {
+        "operationId": "delete_club_post",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Delete a post",
+        "description": "Deletes a post of a Club's chat with its reactions, for everyone and for good. Always asks: show the person which one.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "description": "The post's id, from list_club_posts",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          },
+          {
+            "name": "confirmed",
+            "in": "query",
+            "required": false,
+            "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/live": {
+      "post": {
+        "operationId": "prepare_club_live",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Prepare a live location",
+        "description": "Gets the person's live location in their Club ready, and starts nothing: only their tap in Anywhere does. Give them live.url: it opens the screen that says who will follow them, and that some may be strangers. It goes to those who subscribe to the Club as it starts, shows their precise position, and is apart from what they share with friends. For the Club's creator alone.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer",
+                    "enum": [
+                      15,
+                      60,
+                      120
+                    ],
+                    "description": "How long it would last. 60 when left out"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubLiveReady"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "stop_club_live",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Stop a live location",
+        "description": "Takes the person's live location off their Club now. What they share with friends stays the same. If it is not on, the outcome is unchanged. Starting it again is their tap in Anywhere.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/reviews/{thing_id}": {
+      "post": {
+        "operationId": "reply_to_club_review",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Answer about something under review",
+        "description": "Sends a person at Anywhere the one answer an editor may give about a place, a post or a photo that a report hid. get_club lists them in under_review, with the reason, and never says who reported it. Always asks: show the person the exact words. They can also correct the place with edit_club_places. It shows again once somebody at Anywhere decides so.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "thing_id",
+            "in": "path",
+            "required": true,
+            "description": "The id of what is under review, from get_club's under_review",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The answer, in words the person approved",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ClubTooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/appeal": {
+      "post": {
+        "operationId": "appeal_club_suspension",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Appeal a Club's suspension",
+        "description": "Sends a person at Anywhere the one appeal a suspended Club has, for its creator alone. get_club's suspended says why it was closed and which parts are at fault. Correct those first with update_club or edit_club_places, then say so in the appeal. Always asks: show the person the exact words. They get a notification with the answer.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "What Anywhere should look at again, in words the person approved",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ClubTooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/clubs/{club_id}/subscription": {
+      "put": {
+        "operationId": "subscribe_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Subscribe the person to a Club",
+        "description": "Adds a Club to the person's own: first in Your Clubs, its places on their map. Always asks: say whose it is and what it adds. Notifications stay off until the person rings the bell in Anywhere, which no agent can, and its chat is not joined.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, its tag such as @parisramen, or its link. In a path, the end of the link: l3w2esleiqqz5atz for https://anywhere.place/c/l3w2esleiqqz5atz",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmed": {
+                    "type": "string",
+                    "description": "What you showed the person and they said yes to, in the words you used. Ask each time, whatever they allowed before. Left out, nothing changes and the answer says what to show them",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unsubscribe_club",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Unsubscribe the person from a Club",
+        "description": "Takes a Club from the person's own and from their map. Places they kept stay, and so does its chat if they joined it.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_club_preferences",
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Change how the person has a Club",
+        "description": "Shows or hides its places on their map, joins or leaves its chat, or moves it in Your Clubs. Each stands on its own. The bell is the person's to ring, in Anywhere.",
+        "parameters": [
+          {
+            "name": "club_id",
+            "in": "path",
+            "required": true,
+            "description": "A Club: its id from list_clubs, or its tag such as @parisramen",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key of your own for this request, such as a UUID. Sent again with the same key and the same input, it is done once",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on_map": {
+                    "type": "boolean",
+                    "description": "Whether its places show on their map"
+                  },
+                  "in_chats": {
+                    "type": "boolean",
+                    "description": "Whether its community chat is among their chats"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Its place in Your Clubs, from 1. The first three are the ones in Fenn's panel"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClubForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClubNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClubConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -3630,6 +6160,7 @@
                             "home",
                             "work",
                             "school",
+                            "stay",
                             "other",
                             "address"
                           ]
@@ -4855,6 +7386,7 @@
                           "home",
                           "work",
                           "school",
+                          "stay",
                           "other",
                           "address"
                         ]
@@ -5764,14 +8296,15 @@
                 "enum": [
                   "home",
                   "work",
-                  "school"
+                  "school",
+                  "stay"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The person's home, work or school: the label they gave it, or the one their stays there earned"
+            "description": "What the place is to the person: home (their main home), stay (another place they sleep at: a hotel, a rental, family's or a friend's), work or school. The label they gave it, else a first guess: home and stay from where they sleep and for how many nights (`nights`)"
           },
           "note": {
             "description": "The person's private note on it; saved places only",
@@ -5856,7 +8389,7 @@
           "nights": {
             "type": "integer",
             "minimum": 0,
-            "description": "Nights spent there"
+            "description": "Nights slept there, over all their history (a night: a visit of four hours or more across 3 a.m. there). What a home and a stay are first guessed from; list_visits with place_id gives each visit's"
           },
           "distance_m": {
             "description": "Meters from `near`, in a search near a point",
@@ -5876,9 +8409,16 @@
             "description": "When it was saved; null for a visited place"
           },
           "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When anything about it last changed, its visits included: the time `updated_since` compares"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When anything about it last changed, its visits included: the time `updated_since` compares. Null in the answer of add_place and remove_place"
           }
         },
         "required": [
@@ -5950,7 +8490,8 @@
                 "enum": [
                   "home",
                   "work",
-                  "school"
+                  "school",
+                  "stay"
                 ]
               },
               {
@@ -6031,6 +8572,18 @@
             ],
             "description": "Seconds there; null while it goes on"
           },
+          "nights": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nights slept there during this visit: the 3 a.m.s, in the place's own time, that a visit of four hours or more covers. 0 for a daytime visit; so far, while it goes on; null when its place is gone. Add them up over list_visits to count nights in a period"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time"
@@ -6042,6 +8595,7 @@
           "arrival",
           "departure",
           "duration_s",
+          "nights",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -6198,6 +8752,18 @@
                 ],
                 "description": "Seconds there; null while it goes on"
               },
+              "nights": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Nights slept there during this visit: the 3 a.m.s, in the place's own time, that a visit of four hours or more covers. 0 for a daytime visit; so far, while it goes on; null when its place is gone. Add them up over list_visits to count nights in a period"
+              },
               "updated_at": {
                 "type": "string",
                 "format": "date-time"
@@ -6213,6 +8779,7 @@
               "arrival",
               "departure",
               "duration_s",
+              "nights",
               "updated_at",
               "type"
             ],
@@ -6364,7 +8931,8 @@
                         "enum": [
                           "home",
                           "work",
-                          "school"
+                          "school",
+                          "stay"
                         ]
                       },
                       {
@@ -6433,7 +9001,8 @@
                                 "enum": [
                                   "home",
                                   "work",
-                                  "school"
+                                  "school",
+                                  "stay"
                                 ]
                               },
                               {
@@ -6532,7 +9101,8 @@
                         "enum": [
                           "home",
                           "work",
-                          "school"
+                          "school",
+                          "stay"
                         ]
                       },
                       {
@@ -7502,6 +10072,377 @@
         ],
         "additionalProperties": false
       },
+      "Watch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string",
+            "description": "Who is watched: the person themselves, or a friend sharing their location with them"
+          },
+          "person_name": {
+            "description": "The friend's name; null for the person themselves, or a friend without one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place_id": {
+            "description": "The place watched, as create_watch named it; null for a geofence",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geofence": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lng": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "radius_m": {
+                    "type": "number",
+                    "minimum": 50,
+                    "maximum": 100000,
+                    "description": "Meters around the point, 50 to 100000"
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng",
+                  "radius_m"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The circle watched; null for a place"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "arrives",
+              "leaves"
+            ],
+            "description": "arrives: a stay begins there. leaves: a stay there ends"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "once",
+              "repeat"
+            ],
+            "description": "once: gone after its first event. repeat: an event per stay until it expires"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "active",
+              "not_shared"
+            ],
+            "description": "scheduled: before starts_at, nothing fires yet. active: watching. not_shared: the friend no longer shares their location with the person, so nothing fires until they do"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Nothing the phone records before this time fires an event"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the watch ends by itself"
+          },
+          "action": {
+            "description": "What to do when it fires, in the words create_watch gave: yours to act on, never run by Anywhere",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "callback_url": {
+            "description": "Where each event is also POSTed, signed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "Why the watch exists"
+          },
+          "creator_name": {
+            "type": "string",
+            "description": "The agent that registered it"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last fired; null before its first event"
+          }
+        },
+        "required": [
+          "id",
+          "person_id",
+          "person_name",
+          "place_id",
+          "place_name",
+          "geofence",
+          "event",
+          "mode",
+          "status",
+          "starts_at",
+          "expires_at",
+          "action",
+          "callback_url",
+          "note",
+          "creator_name",
+          "created_at",
+          "last_event_at"
+        ],
+        "additionalProperties": false,
+        "description": "A callback registered on a person's arrivals at, or departures from, a place"
+      },
+      "WatchPage": {
+        "type": "object",
+        "properties": {
+          "watches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Watch"
+            },
+            "description": "Every watch of the person still watching, oldest first: 5 at most"
+          }
+        },
+        "required": [
+          "watches"
+        ],
+        "additionalProperties": false
+      },
+      "WatchWriteResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "created"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/Watch"
+          },
+          "callback_secret": {
+            "description": "With callback_url: the key each POST is signed with (Anywhere-Signature: t=<seconds>,v1=<HMAC-SHA256 of `<t>.<body>`, hex>). Given here once; null without callback_url",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "watch",
+          "callback_secret"
+        ],
+        "additionalProperties": false
+      },
+      "WatchRemoval": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "removed"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "WatchEvent": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "description": "The same in list_events and in the POST to callback_url: act on it once"
+          },
+          "watch_id": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "arrives",
+              "leaves"
+            ]
+          },
+          "person_id": {
+            "type": "string",
+            "description": "Who arrived or left"
+          },
+          "place_id": {
+            "description": "The watch's place; for a geofence, the place the stay is at when a pin stands for it, else null",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "home",
+                      "work",
+                      "school",
+                      "stay"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "name",
+              "category"
+            ],
+            "additionalProperties": false,
+            "description": "The place the stay is at, as the person's phone resolved it"
+          },
+          "visit_id": {
+            "type": "string",
+            "description": "The stay: a visit of the person's history (list_visits)"
+          },
+          "arrived_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the stay began, as the phone dates it: from when the person stopped there, which can be minutes before the watch started"
+          },
+          "left_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the stay ended; null while it goes on"
+          },
+          "action": {
+            "description": "The watch's action: what you were asked to do now",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "The watch's note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the event was recorded, which orders the inbox"
+          }
+        },
+        "required": [
+          "event_id",
+          "watch_id",
+          "event",
+          "person_id",
+          "place_id",
+          "place",
+          "visit_id",
+          "arrived_at",
+          "left_at",
+          "action",
+          "note",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "description": "A watched status change: a stay begun (arrives) or ended (leaves) at the watch's place, confirmed by the person's phone"
+      },
+      "WatchEventPage": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchEvent"
+            },
+            "description": "Oldest first"
+          },
+          "cursor": {
+            "description": "Where this answer ends: pass it as `after` next time, even when `events` is empty. null only when there was never an event and none was given",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "More events wait after `cursor`: call again now"
+          }
+        },
+        "required": [
+          "events",
+          "cursor",
+          "has_more"
+        ],
+        "additionalProperties": false
+      },
       "WriteResult": {
         "type": "object",
         "properties": {
@@ -7651,6 +10592,11 @@
               },
               "message": {
                 "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "description": "What the message says, in fields: the summary to show for confirmation_required, the revision for revision_conflict, a free tag for tag_taken…",
+                "additionalProperties": true
               }
             },
             "required": [
@@ -7664,11 +10610,1645 @@
           "error"
         ],
         "additionalProperties": false
+      },
+      "ClubMiniature": {
+        "type": "string",
+        "description": "One of Anywhere's miniatures, by its name",
+        "enum": [
+          "ramen",
+          "sushi",
+          "burger",
+          "pizza",
+          "taco",
+          "croissant",
+          "coffee",
+          "tea",
+          "ice-cream",
+          "wine",
+          "beer",
+          "cocktail",
+          "market",
+          "picnic",
+          "restaurant",
+          "park",
+          "tree",
+          "garden",
+          "fountain",
+          "beach",
+          "wave",
+          "mountain",
+          "forest",
+          "lake",
+          "river",
+          "bench",
+          "viewpoint",
+          "sunset",
+          "moon",
+          "dog",
+          "bird",
+          "bicycle",
+          "sneaker",
+          "basketball",
+          "football",
+          "tennis",
+          "skate",
+          "climbing",
+          "swimming",
+          "yoga",
+          "camera",
+          "film",
+          "gallery",
+          "museum",
+          "statue",
+          "mural",
+          "monument",
+          "tower",
+          "bridge",
+          "pyramid",
+          "castle",
+          "church",
+          "lighthouse",
+          "stage",
+          "concert",
+          "microphone",
+          "headphones",
+          "theater",
+          "cinema",
+          "festival-tent",
+          "fireworks",
+          "food-truck",
+          "party",
+          "medal",
+          "magnifier",
+          "treasure",
+          "key",
+          "lock",
+          "map",
+          "flag",
+          "puzzle",
+          "dice",
+          "ghost",
+          "ride",
+          "carousel",
+          "ferris-wheel",
+          "train",
+          "boat",
+          "plane",
+          "bus",
+          "shop",
+          "books",
+          "flower",
+          "gift",
+          "star",
+          "heart",
+          "pin"
+        ]
+      },
+      "ClubPoint": {
+        "type": "object",
+        "description": "A point, in WGS84 degrees",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
+      "ClubPhotoRef": {
+        "type": "object",
+        "description": "A photo of the Club, by the id add_club_photo gave",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id add_club_photo gave, or get_club"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
+      },
+      "ClubArtwork": {
+        "type": "object",
+        "description": "A picture: one of Anywhere's miniatures, or a photo",
+        "properties": {
+          "miniature": {
+            "$ref": "#/components/schemas/ClubMiniature"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ClubPhotoRef"
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1
+      },
+      "ClubWidget": {
+        "type": "object",
+        "description": "What a place shows: one of text, photos, hours, link, time and directions",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Its number in this place. Keep it on a widget the place already has, so that what people set on it stays"
+          },
+          "true_at": {
+            "type": "string",
+            "description": "When this was true: people see how old it is, a date-time with its offset",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Its title",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "body": {
+                "type": "string",
+                "description": "Its words, line breaks kept",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "body"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPhotoRef"
+            },
+            "description": "A carousel",
+            "minItems": 1,
+            "maxItems": 8
+          },
+          "hours": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string",
+                      "enum": [
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday",
+                        "sunday"
+                      ]
+                    },
+                    "opens": {
+                      "type": "string",
+                      "description": "HH:MM",
+                      "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+                    },
+                    "closes": {
+                      "type": "string",
+                      "description": "HH:MM, 24:00 for midnight. Before opens: the next morning",
+                      "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "day",
+                    "opens",
+                    "closes"
+                  ]
+                },
+                "description": "One entry for each time it opens. A day left out is closed. Left out whole: the linked venue's own hours",
+                "maxItems": 21
+              },
+              "time_zone": {
+                "type": "string",
+                "description": "Its time zone, such as Europe/Paris"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Opening hours"
+          },
+          "link": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "What it says",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "url": {
+                "type": "string",
+                "description": "An http or https address",
+                "maxLength": 2048
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "url"
+            ]
+          },
+          "time": {
+            "type": "object",
+            "description": "Something that changes: a label, and one of wait_minutes, countdown, schedule and ended",
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "What it is about, such as Wait for a seat or Next batch",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "note": {
+                "type": "string",
+                "description": "A line under it",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "wait_minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440,
+                "description": "How long the wait is. After an hour it shows grey, with its age, until a new one comes"
+              },
+              "countdown": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "description": "The moment it counts to, a date-time with its offset",
+                    "format": "date-time"
+                  },
+                  "end_words": {
+                    "type": "string",
+                    "description": "What it says once there, such as Now playing",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "When it is over, a date-time with its offset",
+                    "format": "date-time"
+                  },
+                  "cancelled": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "to"
+                ],
+                "description": "Counts down to one moment"
+              },
+              "schedule": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What is on",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "starts_at": {
+                      "type": "string",
+                      "description": "Its start, a date-time with its offset",
+                      "format": "date-time"
+                    },
+                    "ends_at": {
+                      "type": "string",
+                      "description": "Its end, a date-time with its offset",
+                      "format": "date-time"
+                    },
+                    "cancelled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "title",
+                    "starts_at"
+                  ]
+                },
+                "description": "A day's program, counting to its next one",
+                "minItems": 1,
+                "maxItems": 50
+              },
+              "ended": {
+                "type": "boolean",
+                "const": true,
+                "description": "It is over"
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "directions": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string",
+                "description": "The address to show. Left out: the place's own",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false,
+            "description": "The address and the ways there"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClubPlaceDraft": {
+        "type": "object",
+        "description": "A new place, line or area. A point needs lat and lng",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The short line under its pin"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, such as Ramen restaurant"
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Where it is, in WGS84 degrees. For a line, where it starts, and for an area, its entrance: both can be left out"
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "line": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPoint"
+            },
+            "description": "Makes it a line: the points along the real path, in order",
+            "minItems": 2,
+            "maxItems": 2000
+          },
+          "area": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPoint"
+            },
+            "description": "Makes it an area: its outline, in order, without repeating the first corner. It may not cross itself",
+            "minItems": 3,
+            "maxItems": 500
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its postal address"
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "google:ChIJ… or apple:I…"
+            },
+            "description": "The venue it is, whose hours and address it then shows. An empty array takes it off",
+            "maxItems": 8
+          },
+          "artwork": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClubArtwork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its pin is. Left out: the Club's icon"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coral",
+                  "amber",
+                  "green",
+                  "teal",
+                  "blue",
+                  "violet",
+                  "pink",
+                  "graphite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own color. Left out: the Club's"
+          },
+          "importance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Which pins stay when the map has no room for all. Only editors see it"
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubWidget",
+              "description": "One of text, photos, hours, link, time and directions"
+            },
+            "description": "What the place shows, from top to bottom. This replaces the whole column: send every widget to keep, in the order you want. An empty array clears it",
+            "maxItems": 20
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Its place in the Club's order, from 1. Left out: last for a new one, unmoved for another"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "ClubPlaceChange": {
+        "type": "object",
+        "description": "A place to change (with its id, only in the fields sent), or to add (without one)",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A place of this Club to change. Left out: a new one"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The short line under its pin"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, such as Ramen restaurant"
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Where it is, in WGS84 degrees. For a line, where it starts, and for an area, its entrance: both can be left out"
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "line": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPoint"
+            },
+            "description": "Makes it a line: the points along the real path, in order",
+            "minItems": 2,
+            "maxItems": 2000
+          },
+          "area": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPoint"
+            },
+            "description": "Makes it an area: its outline, in order, without repeating the first corner. It may not cross itself",
+            "minItems": 3,
+            "maxItems": 500
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its postal address"
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "google:ChIJ… or apple:I…"
+            },
+            "description": "The venue it is, whose hours and address it then shows. An empty array takes it off",
+            "maxItems": 8
+          },
+          "artwork": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClubArtwork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its pin is. Left out: the Club's icon"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coral",
+                  "amber",
+                  "green",
+                  "teal",
+                  "blue",
+                  "violet",
+                  "pink",
+                  "graphite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own color. Left out: the Club's"
+          },
+          "importance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Which pins stay when the map has no room for all. Only editors see it"
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubWidget",
+              "description": "One of text, photos, hours, link, time and directions"
+            },
+            "description": "What the place shows, from top to bottom. This replaces the whole column: send every widget to keep, in the order you want. An empty array clears it",
+            "maxItems": 20
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Its place in the Club's order, from 1. Left out: last for a new one, unmoved for another"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClubPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their first name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "ClubReview": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "string",
+            "enum": [
+              "place",
+              "post",
+              "photo"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "What reply_to_club_review takes"
+          },
+          "name": {
+            "type": "string",
+            "description": "What a place was called"
+          },
+          "reason": {
+            "type": "string",
+            "description": "What a report said. Never who sent it",
+            "enum": [
+              "private_place",
+              "impersonation",
+              "inappropriate",
+              "dangerous",
+              "spam",
+              "other",
+              "wrong_address",
+              "closed"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": {
+            "type": "string",
+            "description": "removed: gone for good",
+            "enum": [
+              "waiting",
+              "removed"
+            ]
+          },
+          "words": {
+            "type": "string",
+            "description": "Why, from whoever at Anywhere decided"
+          },
+          "reply": {
+            "type": "string",
+            "description": "The one answer its editors sent"
+          }
+        },
+        "required": [
+          "about",
+          "id",
+          "since",
+          "decision"
+        ],
+        "additionalProperties": false
+      },
+      "Club": {
+        "type": "object",
+        "description": "A Club as the connected person sees it. A field without a value is left out",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Its address, with its @. Its own from when it is first public until it is deleted"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Opens the Club: in Anywhere for whoever may, and on the web once it is public. Absent until it is public or shared by a link",
+            "format": "uri"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "food",
+              "outdoors",
+              "photos",
+              "events",
+              "games"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "coral",
+              "amber",
+              "green",
+              "teal",
+              "blue",
+              "violet",
+              "pink",
+              "graphite"
+            ]
+          },
+          "icon": {
+            "$ref": "#/components/schemas/ClubArtwork"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/ClubPhotoRef"
+          },
+          "audience": {
+            "type": "string",
+            "description": "Who opens it: its creator and contributors, chosen friends, whoever has its link, or anyone",
+            "enum": [
+              "only_me",
+              "selected",
+              "link",
+              "public"
+            ]
+          },
+          "people": {
+            "type": "array",
+            "description": "To its editors, with audience selected: who may open it",
+            "items": {
+              "$ref": "#/components/schemas/ClubPerson"
+            }
+          },
+          "messages": {
+            "type": "boolean",
+            "description": "Whether its subscribers may write to its creator"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          "role": {
+            "type": "string",
+            "description": "What the connected person is to it",
+            "enum": [
+              "creator",
+              "contributor",
+              "invited",
+              "reader"
+            ]
+          },
+          "contributors": {
+            "type": "array",
+            "description": "To its editors",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "accepted": {
+                  "type": "boolean",
+                  "description": "False while the invitation waits"
+                }
+              },
+              "required": [
+                "name",
+                "accepted"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "description": "To its editors: what every edit names",
+            "minimum": 0
+          },
+          "place_count": {
+            "type": "integer",
+            "description": "Its places, lines and areas",
+            "minimum": 0
+          },
+          "views": {
+            "type": "integer",
+            "description": "How often its places were opened",
+            "minimum": 0
+          },
+          "subscribers": {
+            "type": "integer",
+            "description": "To its editors",
+            "minimum": 0
+          },
+          "friends_subscribed": {
+            "type": "object",
+            "description": "Friends of the person who subscribe to it",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "some": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "count",
+              "some"
+            ],
+            "additionalProperties": false
+          },
+          "live": {
+            "type": "object",
+            "description": "Its creator's live location is on, for those who may follow it. No position is ever given",
+            "properties": {
+              "ends_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "ends_at"
+            ],
+            "additionalProperties": false
+          },
+          "suspended": {
+            "type": "object",
+            "description": "Closed to everyone but its editors, and why",
+            "properties": {
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "appeal": {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "refused"
+                ]
+              },
+              "removed": {
+                "type": "boolean",
+                "description": "Decided for good"
+              },
+              "parts": {
+                "type": "array",
+                "description": "What is at fault",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "description",
+                    "icon",
+                    "cover",
+                    "places",
+                    "posts"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "since"
+            ],
+            "additionalProperties": false
+          },
+          "under_review": {
+            "type": "array",
+            "description": "To its editors: what a report hid while a person at Anywhere checks it, or what they removed",
+            "items": {
+              "$ref": "#/components/schemas/ClubReview"
+            }
+          },
+          "subscribed": {
+            "type": "boolean",
+            "description": "Whether the connected person has it among their Clubs"
+          },
+          "on_map": {
+            "type": "boolean",
+            "description": "Whether its places show on their map, once subscribed"
+          },
+          "in_chats": {
+            "type": "boolean",
+            "description": "Whether its chat is among theirs"
+          },
+          "last_post_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tag",
+          "name",
+          "audience",
+          "messages",
+          "role",
+          "place_count"
+        ],
+        "additionalProperties": false
+      },
+      "ClubPlace": {
+        "type": "object",
+        "description": "A place, a line or an area. A field without a value is left out",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "point",
+              "line",
+              "area"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "line": {
+            "type": "array",
+            "description": "With place_ids alone",
+            "items": {
+              "$ref": "#/components/schemas/ClubPoint"
+            }
+          },
+          "area": {
+            "type": "array",
+            "description": "With place_ids alone",
+            "items": {
+              "$ref": "#/components/schemas/ClubPoint"
+            }
+          },
+          "point_count": {
+            "type": "integer",
+            "description": "How many points its line or its outline has",
+            "minimum": 0
+          },
+          "length_m": {
+            "type": "number"
+          },
+          "area_m2": {
+            "type": "number"
+          },
+          "address": {
+            "type": "string"
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "artwork": {
+            "$ref": "#/components/schemas/ClubArtwork"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "coral",
+              "amber",
+              "green",
+              "teal",
+              "blue",
+              "violet",
+              "pink",
+              "graphite"
+            ]
+          },
+          "importance": {
+            "type": "number",
+            "description": "To its editors"
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubWidget"
+            }
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hidden": {
+            "type": "string",
+            "description": "Why only its editors see it"
+          },
+          "listing_gone": {
+            "type": "boolean",
+            "description": "The venue it links is no longer listed: ask the person, then link another one in provider_ids, give it an ended time or take it out"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "widgets"
+        ],
+        "additionalProperties": false
+      },
+      "ClubList": {
+        "type": "object",
+        "properties": {
+          "clubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Club"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "clubs",
+          "has_more"
+        ],
+        "additionalProperties": false
+      },
+      "ClubContent": {
+        "type": "object",
+        "properties": {
+          "club": {
+            "$ref": "#/components/schemas/Club"
+          },
+          "places": {
+            "type": "array",
+            "description": "In the Club's order",
+            "items": {
+              "$ref": "#/components/schemas/ClubPlace"
+            }
+          }
+        },
+        "required": [
+          "club",
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "ClubPost": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          "author_role": {
+            "type": "string",
+            "enum": [
+              "creator",
+              "contributor",
+              "invited",
+              "reader"
+            ]
+          },
+          "posted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPhotoRef"
+            }
+          },
+          "place_id": {
+            "type": "string",
+            "description": "The place it is about"
+          },
+          "new_place_ids": {
+            "type": "array",
+            "description": "The places this post says are new",
+            "items": {
+              "type": "string"
+            }
+          },
+          "live": {
+            "type": "object",
+            "description": "It says a live location started. ends_at only for those who may follow it",
+            "properties": {
+              "ends_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "A report hid its words"
+          },
+          "reactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "emoji": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "emoji",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "author_role",
+          "posted_at",
+          "reactions"
+        ],
+        "additionalProperties": false
+      },
+      "ClubPostPage": {
+        "type": "object",
+        "properties": {
+          "posts": {
+            "type": "array",
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/ClubPost"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "posts",
+          "has_more"
+        ],
+        "additionalProperties": false
+      },
+      "ClubStats": {
+        "type": "object",
+        "properties": {
+          "views": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subscribers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "place_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "views_per_subscriber": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "null without subscribers"
+          },
+          "next_subscriber_milestone": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "time_zone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whose days these are; null when the person's is unknown"
+          },
+          "week": {
+            "type": "object",
+            "properties": {
+              "views": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "new_subscribers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "views_change_percent": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Against the week before; null when it had none"
+              },
+              "days": {
+                "type": "array",
+                "description": "The past seven days, today last",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "starts_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "views": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "new_subscribers": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "starts_at",
+                    "views",
+                    "new_subscribers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "views",
+              "new_subscribers",
+              "views_change_percent",
+              "days"
+            ],
+            "additionalProperties": false
+          },
+          "week_before": {
+            "type": "object",
+            "properties": {
+              "views": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "new_subscribers": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "views",
+              "new_subscribers"
+            ],
+            "additionalProperties": false
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "views": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "views"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "views",
+          "subscribers",
+          "place_count",
+          "views_per_subscriber",
+          "next_subscriber_milestone",
+          "time_zone",
+          "week",
+          "week_before",
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "ClubWriteResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "description": "unchanged: it was so already, and nobody is told",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged",
+              "undone",
+              "invited",
+              "removed",
+              "subscribed",
+              "unsubscribed",
+              "stopped",
+              "deleted",
+              "replied",
+              "appealed"
+            ]
+          },
+          "club": {
+            "$ref": "#/components/schemas/Club",
+            "description": "The Club as it is now, with the revision the next edit names"
+          },
+          "edit_id": {
+            "type": "string",
+            "description": "Takes this edit back with undo_club_edit, for 30 days"
+          },
+          "places": {
+            "type": "array",
+            "description": "The places written, in the order sent",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "club"
+        ],
+        "additionalProperties": false
+      },
+      "ClubPreview": {
+        "type": "object",
+        "description": "What the request would leave. Nothing was saved",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "preview"
+          },
+          "club": {
+            "$ref": "#/components/schemas/Club"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPlace"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "club",
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "ClubPosted": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "posted"
+          },
+          "club": {
+            "$ref": "#/components/schemas/Club"
+          },
+          "post_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "club",
+          "post_id"
+        ],
+        "additionalProperties": false
+      },
+      "ClubPhotoResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "description": "waiting: until the file is sent to upload",
+            "enum": [
+              "added",
+              "waiting"
+            ]
+          },
+          "club": {
+            "$ref": "#/components/schemas/Club"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ClubPhotoRef"
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "const": "PUT"
+              },
+              "url": {
+                "type": "string",
+                "description": "Where to send the file, as it is, with no other header. Whoever holds this address can use it",
+                "format": "uri"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "limit_bytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "method",
+              "url",
+              "expires_at",
+              "limit_bytes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "outcome",
+          "club",
+          "photo"
+        ],
+        "additionalProperties": false
+      },
+      "ClubLiveReady": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "prepared"
+          },
+          "club": {
+            "$ref": "#/components/schemas/Club"
+          },
+          "live": {
+            "type": "object",
+            "properties": {
+              "started": {
+                "type": "boolean",
+                "description": "Always false: only the person's tap starts it"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "url": {
+                "type": "string",
+                "description": "Opens the ready screen in Anywhere",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "started",
+              "minutes",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "outcome",
+          "club",
+          "live"
+        ],
+        "additionalProperties": false
+      },
+      "ClubRemoval": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "deleted"
+          },
+          "club": {
+            "type": "object",
+            "description": "What was deleted. Left out of a retry's answer",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "tag": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "tag",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "additionalProperties": false
       }
     },
     "responses": {
       "BadRequest": {
-        "description": "The request does not match this document: the message says how (invalid_request, invalid_cursor, invalid_json)",
+        "description": "The request does not match this document (invalid_request), an `after` is not one list_events gave (invalid_cursor), or the body of a Club's request is not a JSON object (invalid_json)",
         "content": {
           "application/json": {
             "schema": {
@@ -7679,13 +12259,6 @@
       },
       "Unauthorized": {
         "description": "No valid token: missing, malformed, unknown or revoked (invalid_token)",
-        "headers": {
-          "WWW-Authenticate": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
         "content": {
           "application/json": {
             "schema": {
@@ -7695,7 +12268,7 @@
         }
       },
       "NotFound": {
-        "description": "No such visit (visit_not_found), place on the map (place_not_found), active line (polyline_not_found), tag (tag_not_found), path (not_found), location (location_not_shared), shared history/calendar (history_not_shared, calendar_not_shared) or accessible conversation (conversation_not_found)",
+        "description": "No such visit (visit_not_found), place on the map (place_not_found), active line (polyline_not_found), tag (tag_not_found), location (location_not_shared), shared history/calendar (history_not_shared, calendar_not_shared), accessible conversation (conversation_not_found) or watch (watch_not_found)",
         "content": {
           "application/json": {
             "schema": {
@@ -7705,7 +12278,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be made: a nearby unconfirmed place needs review (confirmation_required), the edit requires a saved place (not_saved), a label needs visits (not_visited), a visit correction cannot link its destination (place_link_limit) or recount the stays (visit_history_unavailable), too many tags (too_many_tags), a deleted tag (tag_deleted), a standard tag renamed or removed (standard_tag), a conversation of two where one blocked the other (cannot_post), or an Idempotency-Key reused for another request (idempotency_conflict)",
+        "description": "The change cannot be made: a nearby unconfirmed place needs review (confirmation_required), the edit requires a saved place (not_saved), a label needs visits (not_visited), a visit correction cannot link its destination (place_link_limit) or recount the stays (visit_history_unavailable), a standard tag renamed or removed (standard_tag), a conversation of two where one blocked the other (cannot_post), 5 watches already (too_many_watches), or an Idempotency-Key reused for another request (idempotency_conflict)",
         "content": {
           "application/json": {
             "schema": {
@@ -7715,7 +12288,7 @@
         }
       },
       "PayloadTooLarge": {
-        "description": "The body is over 32 KiB (payload_too_large)",
+        "description": "The body is over 512 KiB (payload_too_large)",
         "content": {
           "application/json": {
             "schema": {
@@ -7725,7 +12298,7 @@
         }
       },
       "TooManyRequests": {
-        "description": "A limit is reached (quota_exceeded) or this address presented too many unknown tokens today (too_many_attempts); Retry-After says when to retry, when waiting helps",
+        "description": "A limit is reached (quota_exceeded): the message says which, details.retry_at and Retry-After when it resets",
         "headers": {
           "Retry-After": {
             "description": "Seconds to wait",
@@ -7743,7 +12316,75 @@
         }
       },
       "Unavailable": {
-        "description": "Switched off for now, a dependency is down, or notification delivery is pending (agents_api_disabled, quota_unavailable, lookup_failed, activity_unavailable, idempotency_unavailable, notification_unavailable): retry later",
+        "description": "Switched off for now, a dependency is down, or notification delivery is pending (unavailable, notification_unavailable, clubs_unavailable): retry later",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ClubForbidden": {
+        "description": "The person has not let this connection manage their Clubs yet: details.url opens the question on their phone (clubs_not_allowed), this is for the Club's editors (not_editor) or its creator (not_creator), or Anywhere no longer lets the person open a Club to everybody (publishing_barred)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ClubNotFound": {
+        "description": "No Club this person can open (club_not_found), or no such place (place_not_found), photo (photo_not_found), post (post_not_found), review (review_not_found), friend (friend_not_found) or contributor (contributor_not_found)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ClubConflict": {
+        "description": "Nothing was changed: ask the person first, and say so in confirmed (confirmation_required); the Club changed since it was read (revision_conflict); a public Club has its tag (tag_taken); it would hold more than 200 places (club_full); the person has made 100 Clubs already (too_many_clubs); a live location that is on already (already_live) or that nobody would see (no_subscribers); it is suspended (club_suspended), or is not (not_suspended); Anywhere took the place out for good (place_removed); the one answer or the one appeal was sent (already_replied, already_appealed); a live location that only the app starts (live_in_anywhere); or an Idempotency-Key reused for another request (idempotency_conflict)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ClubPhotoTooHeavy": {
+        "description": "The photo is over 5 MB (photo_too_heavy), or the body over 512 KiB (payload_too_large)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ClubPhotoRefused": {
+        "description": "No photo came of it: another kind of file (not_a_photo), an address Anywhere does not fetch (url_not_allowed) or one that did not answer with a photo (photo_unreachable)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ClubTooMany": {
+        "description": "A limit is reached (quota_exceeded, with Retry-After), this place's time changed less than 5 minutes ago (too_often), or the person wrote to Anywhere 20 times today (too_many_reports). details.retry_at says when to try again",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {

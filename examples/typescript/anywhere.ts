@@ -6,17 +6,21 @@
  * app); ANYWHERE_API_URL, if set, replaces the API's address.
  */
 
-export const API_URL = process.env.ANYWHERE_API_URL ?? "https://anywhere.place/api/v1";
+import { createInterface } from "node:readline/promises";
 
-/** An error answer: its HTTP status, and the API's code and message. */
+export const API_URL = process.env.ANYWHERE_API_URL ?? "https://api.anywhere.place/api/v1";
+
+/** An error answer: its HTTP status, and the API's code, message and details. */
 export class AnywhereError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details: Record<string, unknown> = {}) {
     super(`${status} ${code}: ${message}`);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -41,15 +45,36 @@ export async function call<Answer>(method: string, path: string, { query = {}, b
   });
   const text = await response.text();
   if (!response.ok) {
-    let error = { code: "http_error", message: response.statusText };
+    let error: { code: string; message: string; details?: Record<string, unknown> } = { code: "http_error", message: response.statusText };
     try {
       error = JSON.parse(text).error ?? error;
     } catch {
       // Not the API's JSON (a proxy's page): its status says enough.
     }
-    throw new AnywhereError(response.status, error.code, error.message);
+    throw new AnywhereError(response.status, error.code, error.message, error.details);
   }
   return JSON.parse(text) as Answer;
+}
+
+/**
+ * A call that always asks the person. Refused first, it says what would
+ * happen: show them that, and send it again once they say yes.
+ */
+export async function callAfterYes<Answer>(method: string, path: string, { body, headers }: CallOptions = {}): Promise<Answer> {
+  let summary: string;
+  try {
+    return await call<Answer>(method, path, { body, headers });
+  } catch (refused) {
+    if (!(refused instanceof AnywhereError) || refused.code !== "confirmation_required") throw refused;
+    summary = String(refused.details.summary);
+  }
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  const said = await terminal.question(`${summary}\nGo ahead? [y/N] `);
+  terminal.close();
+  if (said.trim().toLowerCase() !== "y") throw new Error("Nothing was changed.");
+  const confirmed = { confirmed: summary };
+  if (method === "DELETE") return call<Answer>(method, path, { query: confirmed, headers });
+  return call<Answer>(method, path, { body: { ...(body as object | undefined), ...confirmed }, headers });
 }
 
 type Page = { next_cursor: string | null } & Record<string, unknown>;
@@ -69,6 +94,11 @@ export function placePath(placeId: string, ...rest: string[]): string {
   return ["/places", encodeURIComponent(placeId), ...rest].join("/");
 }
 
+/** The path of a Club, by its id or its tag (and what follows it), escaped. */
+export function clubPath(club: string, ...rest: string[]): string {
+  return ["/clubs", ...[club, ...rest].map(encodeURIComponent)].join("/");
+}
+
 /** A place as a visit, a trip or the location names it: its name, else its label. */
 export function placeName(place: { name: string | null; label: Label | null } | null): string {
   if (!place) return "somewhere";
@@ -77,7 +107,7 @@ export function placeName(place: { name: string | null; label: Label | null } | 
 
 // The answers, as openapi.json describes them.
 
-export type Label = "home" | "work" | "school";
+export type Label = "home" | "work" | "school" | "stay";
 
 export interface Me {
   name: string | null;
@@ -133,7 +163,8 @@ export interface Place {
   nights: number;
   distance_m?: number;
   created_at: string | null;
-  updated_at: string;
+  /** Null in the answer of a save or a removal. */
+  updated_at: string | null;
 }
 
 export interface RemovedPlace {
@@ -196,6 +227,49 @@ export interface FriendPage {
   next_cursor: string | null;
 }
 
+export interface Watch {
+  id: string;
+  person_id: string;
+  person_name: string | null;
+  place_id: string | null;
+  place_name: string | null;
+  geofence: { lat: number; lng: number; radius_m: number } | null;
+  event: "arrives" | "leaves";
+  mode: "once" | "repeat";
+  status: "scheduled" | "active" | "not_shared";
+  starts_at: string;
+  expires_at: string;
+  action: string | null;
+  callback_url: string | null;
+  note: string;
+  creator_name: string;
+  created_at: string;
+  last_event_at: string | null;
+}
+
+export type WatchPage = { watches: Watch[] };
+/** `callback_secret` signs the POSTs to the watch's callback_url: given once, here. */
+export type WatchWriteResult = { outcome: "created"; watch: Watch; callback_secret: string | null };
+export type WatchRemoval = { outcome: "removed"; id: string };
+
+export interface WatchEvent {
+  event_id: string;
+  watch_id: string;
+  event: "arrives" | "leaves";
+  person_id: string;
+  place_id: string | null;
+  place: NamedPlace;
+  visit_id: string;
+  arrived_at: string;
+  left_at: string | null;
+  action: string | null;
+  note: string;
+  created_at: string;
+}
+
+/** Pass `cursor` as `after` next time, to read only what is new. */
+export type WatchEventPage = { events: WatchEvent[]; cursor: string | null; has_more: boolean };
+
 export interface CalendarEvent {
   id: string;
   provider: "apple" | "google" | null;
@@ -251,6 +325,8 @@ export interface Visit {
   arrival: string;
   departure: string | null;
   duration_s: number | null;
+  /** Nights slept there during this visit; null when its place is gone. */
+  nights: number | null;
   updated_at: string;
 }
 
@@ -294,3 +370,128 @@ export interface Location {
   time_zone: string | null;
   updated_at: string;
 }
+
+export interface ClubPhotoRef {
+  id: string;
+  width?: number;
+  height?: number;
+}
+export type ClubArtwork = { miniature: string } | { photo: ClubPhotoRef };
+export type ClubPerson = { id?: string; name: string };
+
+/** A field without a value is left out. */
+export interface Club {
+  id: string;
+  tag: string;
+  name: string;
+  /** Once it is public, or shared by a link. */
+  url?: string;
+  description?: string;
+  category?: "food" | "outdoors" | "photos" | "events" | "games";
+  color?: string;
+  icon?: ClubArtwork;
+  cover?: ClubPhotoRef;
+  audience: "only_me" | "selected" | "link" | "public";
+  people?: ClubPerson[];
+  messages: boolean;
+  creator?: ClubPerson;
+  role: "creator" | "contributor" | "invited" | "reader";
+  contributors?: (ClubPerson & { accepted: boolean })[];
+  /** To its editors: what every edit names. */
+  revision?: number;
+  place_count: number;
+  views?: number;
+  subscribers?: number;
+  friends_subscribed?: { count: number; some: string[] };
+  live?: { ends_at: string };
+  suspended?: { since: string; reason?: string; appeal?: "sent" | "refused"; removed?: boolean; parts?: string[] };
+  /** To its editors: what a report hid while a person at Anywhere checks it, or what they removed. */
+  under_review?: {
+    about: "place" | "post" | "photo";
+    id: string;
+    name?: string;
+    reason?: string;
+    since: string;
+    decision: "waiting" | "removed";
+    words?: string;
+    reply?: string;
+  }[];
+  subscribed?: boolean;
+  on_map?: boolean;
+  in_chats?: boolean;
+  last_post_at?: string;
+  created_at?: string;
+}
+export interface ClubPlace {
+  id: string;
+  name: string;
+  subtitle?: string;
+  kind: "point" | "line" | "area";
+  category?: string;
+  lat?: number;
+  lng?: number;
+  line?: { lat: number; lng: number }[];
+  area?: { lat: number; lng: number }[];
+  point_count?: number;
+  length_m?: number;
+  area_m2?: number;
+  address?: string;
+  provider_ids?: string[];
+  artwork?: ClubArtwork;
+  color?: string;
+  importance?: number;
+  /** One of text, photos, hours, link, time and directions each: openapi.json says them whole. */
+  widgets: ({ id?: number; true_at?: string } & Record<string, unknown>)[];
+  views?: number;
+  hidden?: string;
+  listing_gone?: boolean;
+}
+export interface ClubPost {
+  id: string;
+  author?: ClubPerson;
+  author_role: Club["role"];
+  posted_at: string;
+  edited_at?: string;
+  text?: string;
+  photos?: ClubPhotoRef[];
+  place_id?: string;
+  new_place_ids?: string[];
+  live?: { ends_at?: string };
+  hidden?: boolean;
+  reactions: { emoji: string; count: number }[];
+}
+export interface ClubStats {
+  views: number;
+  subscribers: number;
+  place_count: number;
+  views_per_subscriber: number | null;
+  next_subscriber_milestone: number | null;
+  time_zone: string | null;
+  week: {
+    views: number;
+    new_subscribers: number;
+    views_change_percent: number | null;
+    days: { starts_at: string; views: number; new_subscribers: number }[];
+  };
+  week_before: { views: number; new_subscribers: number };
+  places: { id: string; name: string; views: number }[];
+}
+export type ClubList = { clubs: Club[]; has_more: boolean };
+export type ClubContent = { club: Club; places: ClubPlace[] };
+export type ClubPostPage = { posts: ClubPost[]; has_more: boolean };
+export interface ClubWriteResult {
+  outcome: "created" | "updated" | "unchanged" | "undone" | "invited" | "removed" | "subscribed" | "unsubscribed" | "stopped" | "deleted" | "replied" | "appealed";
+  club: Club;
+  /** Takes the edit back with undo_club_edit, for 30 days. */
+  edit_id?: string;
+  places?: { id: string; name: string }[];
+}
+export type ClubPosted = { outcome: "posted"; club: Club; post_id: string };
+export interface ClubPhotoResult {
+  outcome: "added" | "waiting";
+  club: Club;
+  photo: ClubPhotoRef;
+  upload?: { method: "PUT"; url: string; expires_at: string; limit_bytes: number };
+}
+export type ClubLiveReady = { outcome: "prepared"; club: Club; live: { started: false; minutes: number; url: string } };
+export type ClubRemoval = { outcome: "deleted"; club?: { id: string; tag: string; name: string } };

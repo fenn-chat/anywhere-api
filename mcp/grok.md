@@ -18,7 +18,7 @@ chat. Anywhere records reads and changes under the connection's name. More in
 1. Open [grok.com/connectors](https://grok.com/connectors) (or Connectors in
    Grok's settings).
 2. Choose **New Connector**, then **Custom**.
-3. Server URL: `https://anywhere.place/mcp`
+3. Server URL: `https://api.anywhere.place/mcp`
 4. Authentication: Grok must send the header `Authorization` with the value
    `Bearer anyw_pat_…`. Where Grok asks for a header, give exactly that
    name and value; where it asks for a bearer token or an API key, give the
@@ -58,7 +58,7 @@ curl https://api.x.ai/v1/responses \
     "input": [{ "role": "user", "content": "What are my favorite places in Paris?" }],
     "tools": [{
       "type": "mcp",
-      "server_url": "https://anywhere.place/mcp",
+      "server_url": "https://api.anywhere.place/mcp",
       "server_label": "anywhere",
       "headers": { "Authorization": "Bearer '"$ANYWHERE_TOKEN"'" }
     }]
@@ -66,7 +66,7 @@ curl https://api.x.ai/v1/responses \
 ```
 
 With xAI's Python SDK, the same tool is
-`mcp(server_url="https://anywhere.place/mcp", server_label="anywhere", extra_headers={"Authorization": f"Bearer {token}"})`.
+`mcp(server_url="https://api.anywhere.place/mcp", server_label="anywhere", extra_headers={"Authorization": f"Bearer {token}"})`.
 
 ## Disconnecting
 

@@ -4,7 +4,7 @@
 # relevant; `rejected` says why each other one was not, to send it again better grounded.
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token (anyw_pat_…)}"
-API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"
+API="${ANYWHERE_API_URL:-https://api.anywhere.place/api/v1}"
 
 curl -sS --fail-with-body -w '\n' -X POST "$API/recommendations" \
   -H "Authorization: Bearer $ANYWHERE_TOKEN" \

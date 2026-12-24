@@ -4,6 +4,36 @@ The agent API's changes, newest first. The version is `info.version` in
 [`openapi.json`](openapi.json); paths stay under `/v1` while every change is
 compatible.
 
+## 2.15.0
+
+- **A new address (2026-12-24).** The API is at `https://api.anywhere.place`:
+  REST under `/api/v1`, MCP at `/mcp`, `/claude/mcp` and `/grok/mcp`, and its
+  sign-in. `https://anywhere.place` and `https://anywhere.fenn.chat` keep
+  answering the agents connected there, with 2.14.0: no Clubs, and no access key
+  made in today's app. [How to move](README.md#the-old-address).
+- **Clubs.** An agent can [make a Club](README.md#make-a-club), a collection
+  of places, lines and areas the person shows on Anywhere's map, and run it
+  with 24 new tools: its places, times and photos, who can open it, its chat,
+  its Insights and its reviews. It can also find public Clubs and subscribe
+  the person.
+- **Asking the person.** `tools/list` says when each tool asks them
+  (`_meta["anywhere/asks"]`). What asks each time is refused with
+  `409 confirmation_required` until `confirmed` says what they were shown.
+- **Existing connections** read Clubs. They change them once the person
+  allows it on their phone (`403 clubs_not_allowed`, with the link).
+- **Error details.** An error can have `details`, which say its message in
+  fields.
+- **Every friend.** `list_friends` also lists friends who share nothing, with
+  both levels `off`: an agent can name them in a Club.
+- **Limits.** `429 quota_exceeded` says which limit is reached and, in
+  `details.retry_at` and `Retry-After`, when it resets. This page said that
+  refused calls and retries were not counted. They are.
+- **Body limit.** A request body takes up to 512 KiB. This page said 32 KiB.
+- **Answers.** The new address sends no `ETag` and answers no `304`. Too many
+  tags, or an unknown one, on a place is `400 invalid_request`. What is switched
+  off or down for now is `503 unavailable`. The
+  [table of errors](README.md#errors) is the new address's.
+
 ## 2.14.0
 
 - **Confirm a saved venue.** Pass `confirm: true` to
@@ -13,6 +43,65 @@ compatible.
 - **Prevent duplicate pins.** If no place matches and a pending pin has
   the same normalized name within 100 m, `add_place` now returns
   `409 confirmation_required`. Verify and update the original pin.
+
+## 2.13.1
+
+- **Feedback (2026-12-13)**. We withdrew the feedback operation added in
+  2.13.0. Testers can shake their phone or use **Settings → Send feedback**
+  in the TestFlight app.
+
+## 2.12.0
+
+- **Nights (2026-12-09)**: a visit says the nights slept there during it
+  (`nights`, on every visit of `list_visits`, `get_history` and
+  `correct_visit`): 0 for a daytime visit, the count so far while it goes
+  on, null when its place is gone. A night is a 3 a.m., in the place's own
+  time, that a visit of four hours or more covers: being somewhere at
+  3 a.m. for an hour is not sleeping there. A place's `nights` counts them
+  the same way, over all the person's history. So "how many nights did I
+  sleep at X" is the place's `nights`, and nights in a period, or away from
+  home, are the visits' added up over `list_visits` with `from` and `to`.
+
+## 2.11.0
+
+- **Stay (2026-12-09)**: a place's `label` can be `stay`: a place the person
+  sleeps at that is not their main home, such as a hotel, a rental, family's
+  or a friend's. `home` is their main home alone. Their phone guesses both
+  first, from where they sleep and for how many nights (`nights`), and their
+  own word wins: `update_place` (`PATCH /places/{place_id}`) takes
+  `label: "stay"` on a place they have been to, and `home` to make one their
+  home. Wherever a place answers its label, it can be `stay`: a place, a
+  visit's or a trip's, the current location, a friend's, a watch event's.
+
+## 2.10.0
+
+- **Watches (2026-12-07)**: `create_watch` (`POST /watches`) registers a
+  callback for when someone arrives at, or leaves, a place or a geofence:
+  the person, or a friend whose sharing already gives the person their
+  location. One call says who, where, an arrival or a departure, once or at
+  every stay, from when (`starts_at`) and until when (`expires_at`, always
+  given, 30 days ahead at most), with a note and an optional action to act
+  on. A watch fires on the stays the person's phone confirms, never on a
+  drive-by. `list_watches` (`GET /watches`) and `delete_watch`
+  (`DELETE /watches/{watch_id}`) list and stop them; a person has 5 at once.
+- **Events**: what fires goes to the agent, never into the app:
+  `list_events` (`GET /events`) reads the connection's inbox from a cursor,
+  kept 30 days, and a watch with a `callback_url` also POSTs each event
+  there, signed (`Anywhere-Signature`).
+  [Get a callback when someone arrives or leaves](README.md#get-a-callback-when-someone-arrives-or-leaves).
+- Existing personal and OAuth tokens have them immediately. Registering and
+  deleting a watch count as changes.
+
+## 2.9.0
+
+- **Confirm a place (2026-12-07)**: a place the person has been to whose
+  venue is only guessed shows a yellow "?" on their map
+  (`unconfirmed: true`, `GET /places?status=unconfirmed`). `update_place`
+  (`PATCH /places/{place_id}`) with its `name` now confirms it: by the name
+  it shows when the guess is right (this changed nothing before), by the
+  right name otherwise. A place already confirmed, or never in doubt,
+  answers `unchanged` as before.
+  [Confirm the day's places](README.md#confirm-the-days-places).
 
 ## 2.8.0
 
@@ -29,6 +118,12 @@ compatible.
   [Send a message](README.md#send-a-message).
 - Existing personal and OAuth tokens have both immediately; no new token
   or reconnect is required.
+- **Poke (2026-12-06)**: Poke connects with browser sign-in at `/mcp`,
+  with no access key: [Poke](mcp/poke.md). The authorization server now has
+  a `registration_endpoint` (RFC 7591) for hosts that sign in only as a
+  registered client: it hands the hosts Anywhere connects their own client
+  id, and registers no other. `GET` and `DELETE` on an MCP URL still answer
+  405; the error now says to send JSON-RPC messages with `POST`.
 
 ## 2.7.0
 

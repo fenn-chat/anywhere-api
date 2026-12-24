@@ -1,5 +1,10 @@
 # ChatGPT
 
+**The plugin has no Clubs yet.** It still opens
+[the old address](../README.md#the-old-address). For Clubs, use
+[Codex](#codex) with an access key: its command line, its IDE extension or the
+ChatGPT desktop app.
+
 Install the published Anywhere plugin in ChatGPT and choose **Connect**.
 Enter your existing Anywhere phone number and SMS code on Anywhere's
 browser sign-in page. Never put that number, code or an access token in the
@@ -14,45 +19,29 @@ With a route file or a list of coordinates in the chat, try “Draw this
 walk on my map until tomorrow evening and give me its link.” The link
 opens the line on your iPhone. [Temporary map lines](../README.md#draw-a-temporary-map-line).
 
-For integrations you configure yourself, personal access keys remain usable:
+## Location alerts in a Work chat
 
-- **A GPT with an action**, in ChatGPT on the web, desktop and phone: the GPT
-  calls Anywhere's REST API, which its OpenAPI document describes.
-- **Codex** (its CLI, its IDE extension, and the ChatGPT desktop app) as an
-  MCP client.
+With the connected Anywhere plugin in a Work chat that supports events, ask
+ChatGPT to watch for a confirmed arrival or departure. For example, “Until
+this evening, show me our pickup notes when Maya next leaves work.” You can
+watch your own visits or those of a friend who currently shares location
+with you. A watch can cover one named place or the next change anywhere.
 
-## A token for ChatGPT
-
-For the GPT action or manually configured MCP client below, choose
-**Other** in Anywhere's agent picker and **Copy access key** (`anyw_pat_…`).
-The published ChatGPT plugin does not need this key. More in
-[Getting a token](../README.md#getting-a-token).
+Each watch has a deadline and can fire once or repeat. Manage or stop it in
+ChatGPT. Disconnecting the plugin or revoking the connection in Anywhere
+stops delivery. The alert includes the transition, its time and limited
+place context. Any follow-up instructions stay in the original Work chat.
 
 ## A GPT with an action
 
-Creating a GPT takes a plan that allows it.
+This page used to say how to make one. OpenAI retired custom GPTs, and their
+actions with them, on December 11, 2026.
 
-1. In ChatGPT, open **GPTs**, then **Create**, then **Configure**.
-2. Name it ("Anywhere"), and give it instructions, for example:
+## A token for Codex and your own app
 
-   > You read and change my Anywhere map through the Anywhere action: my
-   > saved places (tagged favorite, wantToGo or my own tags), the places I go to, my
-   > visits and trips, and where I am now. Times are UTC: show them in my
-   > time zone (get_me). Change my map only when I ask.
-
-3. Under **Actions**, choose **Create new action**.
-4. **Authentication**: **API Key**, auth type **Bearer**, and paste the
-   token. ChatGPT sends it as `Authorization: Bearer anyw_pat_…` and keeps it
-   encrypted.
-5. **Schema**: **Import from URL**, with
-   `https://anywhere.place/api/v1/openapi.json`. The action's operations
-   appear: `get_me`, `list_places`, `add_place` and the others.
-6. Test with `get_me`, then save the GPT for **Only me**.
-
-Never share this GPT: it holds your token, so whoever uses it reads and
-changes your map. ChatGPT asks before each call that changes the map
-(`POST`, `PATCH`, `DELETE`). An action's answers stay under 100,000
-characters: keep `limit` at 50 or less (the default) when listing places.
+Choose **Other** in Anywhere's agent picker and **Copy access key**
+(`anyw_pat_…`). The published ChatGPT plugin does not need this key. More in
+[Getting a token](../README.md#getting-a-token).
 
 ## Codex
 
@@ -62,7 +51,7 @@ token read from your environment (`ANYWHERE_TOKEN`):
 
 ```toml
 [mcp_servers.anywhere]
-url = "https://anywhere.place/mcp"
+url = "https://api.anywhere.place/mcp"
 bearer_token_env_var = "ANYWHERE_TOKEN"
 ```
 
@@ -74,7 +63,7 @@ variable: give it the header itself instead, with
 ## Your own app on OpenAI's API
 
 An app of your own that calls OpenAI's models gives them Anywhere through the
-Responses API's MCP tool: `server_url` `https://anywhere.place/mcp`, with
+Responses API's MCP tool: `server_url` `https://api.anywhere.place/mcp`, with
 the header `Authorization: Bearer anyw_pat_…` in `headers`. OpenAI's
 [MCP guide](https://platform.openai.com/docs/guides/tools-remote-mcp) has
 the details.
@@ -82,6 +71,6 @@ the details.
 ## Disconnecting
 
 Remove the connection in Anywhere to revoke its access. Disconnecting the
-published plugin in ChatGPT revokes that OAuth session. For a manually
-configured GPT or Codex client, revoke its separate access key and remove
-the key from the client's configuration too.
+published plugin in ChatGPT revokes that OAuth session. For Codex or your own
+app, revoke its separate access key and remove the key from its configuration
+too.

@@ -2,7 +2,7 @@
 # Rename a line and preserve its expiry.
 set -euo pipefail
 : "${ANYWHERE_TOKEN:?set ANYWHERE_TOKEN to your personal token}"
-API="${ANYWHERE_API_URL:-https://anywhere.place/api/v1}"
+API="${ANYWHERE_API_URL:-https://api.anywhere.place/api/v1}"
 POLYLINE_ID="${1:?usage: ./update_polyline.sh <polyline_id>}"
 
 curl -sS --fail-with-body -w '\n' -X PATCH "$API/polylines/$POLYLINE_ID" \
