@@ -135,6 +135,8 @@ What each takes and answers, field by field, is in [`openapi.json`](openapi.json
   `/conversations/{conversation_id}/messages`. Messages are newest first;
   follow `next_cursor` for all retained history, or filter by `from`/`to`.
   Removed members lose access immediately. Deleted messages are omitted.
+  A photo, a sound or a file is at its `url`, which opens for an hour without
+  the token: read the message again for another. It redirects to the file.
   [Send a message](#send-a-message) with a `POST` to the same path.
 - **Calendar** is the person's events already mirrored from their devices
   and connected Google Calendar, normally 30 days back to 90 days ahead.
@@ -1051,8 +1053,9 @@ A Club's posts come 20 at a time: pass the id of the last as `before` while
   [`409 confirmation_required`](#confirm-the-days-places).
 - **Answers are the person's data.** Never cache or share them beyond what the
   person asked for.
-- **A path and its query** take up to 512 characters together. In a `DELETE`,
-  shorten a long `confirmed`, or call the MCP tool, which has no such limit.
+- **A path** takes up to 512 characters, and its query 2,048 (`414` beyond). In a
+  `DELETE`, shorten a long `confirmed`, or call the MCP tool, which has no such
+  limit.
 
 ## MCP
 

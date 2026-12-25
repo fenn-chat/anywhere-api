@@ -4,6 +4,21 @@ The agent API's changes, newest first. The version is `info.version` in
 [`openapi.json`](openapi.json); paths stay under `/v1` while every change is
 compatible.
 
+## 2.15.1
+
+- **What a client reads as it connects.** MCP's `initialize` gives the server's
+  name, icon and version, and says how to use the map and the Clubs, in the
+  revision the client asks for: `2025-11-25`, `2025-06-18` or `2024-11-05`. Each
+  tool says what it answers (`outputSchema`). An argument a tool does not take
+  is a failed call that says what to change (`isError`), no protocol error.
+- **Answers as this page says them.** A place brought from Google Maps has the
+  `origin` `import`. In one of Fenn's answers, a list or a card comes with the
+  words it stands for, in a `text` block. A trip is listed once it has ended.
+- **Android calendars.** A calendar event's `provider` can be `android`.
+- **Photos and files of chats** open at the address `list_messages` gives, as a
+  group's photo does. An address lasts an hour, needs no token, and stops when
+  the account can no longer read the message.
+
 ## 2.15.0
 
 - **A new address (2026-12-24).** The API is at `https://api.anywhere.place`:
