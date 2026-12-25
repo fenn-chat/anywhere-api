@@ -669,7 +669,7 @@ opening hours, a link, a time and the way there. A new Club is private.
 |---|---|
 | Never | Reading Clubs, their places, posts and Insights |
 | Once | Making a Club, then changing its places, their order, widgets and times, its name, icon and cover. The person can undo each change for 30 days |
-| Each time | Publishing, changing who can open a Club, contributors, posting, subscribing, answering a review, appealing, removing places and deleting |
+| Each time | Publishing, changing who can open a Club, contributors, posting, subscribing to somebody else's, answering a review, appealing, removing places and deleting |
 
 What asks each time is refused first, with `409 confirmation_required`.
 Nothing has changed, and `details.summary` says what would happen: show it to
@@ -677,11 +677,11 @@ the person. Once they say yes, send the same request with `confirmed` set to
 what you showed them: in the body, or in the query of a `DELETE`. An earlier
 yes, or a standing request, is not one.
 
-**With an access key, the first change is refused** with
-`403 clubs_not_allowed`: a key only reads Clubs until the person lets it change
-them. Give them `details.url`, which they open on their phone to allow it, then
-send the same request again. An agent that signs in through the browser asks
-for this as it connects. One that connected before Clubs is refused like a key.
+**Connecting is all the permission there is.** An agent the person signed in, or
+gave a key, manages their Clubs from its first call. They can stop it in the
+app, on the agent's page: it then reads Clubs, and a change is refused with
+`403 clubs_not_allowed`. Tell them so. `details.url` is where they allow it
+again, on their phone.
 
 ### 1. Make it whole
 
@@ -947,7 +947,7 @@ agents:
 | 400 | `invalid_cursor` | `list_events` did not give this `after` |
 | 400 | `invalid_json` | The body of a Club's request is not a JSON object |
 | 401 | `invalid_token` | No token, a malformed or unknown one, or a revoked one |
-| 403 | `clubs_not_allowed` | The person has not let this connection change Clubs yet: `details.url` asks them, on their phone |
+| 403 | `clubs_not_allowed` | The person stopped this connection from managing their Clubs: `details.url` is where they allow it again, on their phone |
 | 403 | `forbidden` | The person may not do this |
 | 403 | `not_editor`, `not_creator` | Only the Club's creator and contributors, or its creator alone, do this |
 | 403 | `publishing_barred` | Anywhere removed a Club of this person, and no longer lets them open one to everybody |

@@ -105,8 +105,8 @@ Use `update_polyline` to rename the line. The person can edit its note on their 
 To [make a Club](../README.md#make-a-club), call `create_club` with all its
 places, then name its `revision` in each edit. A Club tool marked “always asks”
 returns `confirmation_required` until `confirmed` says what you showed
-them. With an access key, the first change is refused with `clubs_not_allowed`
-until the person allows it on their phone, at `details.url`.
+them. Once connected, an agent manages the person's Clubs until they stop it
+in the app: a change is then refused with `clubs_not_allowed`.
 
 **A fresh location can take longer because Anywhere has to reach your
 phone.** Call `get_current_location` with `{"fresh": true}` when you need

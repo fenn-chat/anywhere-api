@@ -4,6 +4,15 @@ The agent API's changes, newest first. The version is `info.version` in
 [`openapi.json`](openapi.json); paths stay under `/v1` while every change is
 compatible.
 
+## 2.17.0
+
+- **Clubs need no permission of their own.** Any agent the person connected, with
+  a key too, manages their Clubs from its first call. `403 clubs_not_allowed`
+  now says that they stopped it.
+- **A Club is its maker's at once**, in Your Clubs, on their map and among their
+  chats. `subscribe_club` asks nothing about a Club they made, and answers
+  `unchanged` for one they have already.
+
 ## 2.16.0
 
 - `get_current_location` accepts `fresh: true` for your own location.

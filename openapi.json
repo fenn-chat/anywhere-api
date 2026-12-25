@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Anywhere agent API",
-    "version": "2.16.0",
+    "version": "2.17.0",
     "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://api.anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Watches.** A watch calls back when someone arrives at, or leaves, a place or a geofence: the person, or a friend whose sharing already gives the person their location. It fires on the stays their phone confirms, never on a drive-by, into this connection's inbox (GET /events, kept 30 days) and, signed, to its callback_url. Every watch ends: at its expires_at, 30 days ahead at most; a person has 5 at once.\n\n**Clubs.** A Club is an ordered collection of places, lines and areas its creator shows on Anywhere's map. An agent makes one whole in one call, edits it against the revision it read, and asks the person each time before anything reaches other people or cannot be undone: such a request is refused with confirmation_required until `confirmed` says what they were shown. A connection made before Clubs reads them, and changes them once the person allows it in the app.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, messages sent, feedback submitted, watches registered and deleted); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, a message or a feedback submission.",
     "contact": {
       "name": "Anywhere agent API",
@@ -3501,7 +3501,7 @@
           "Clubs"
         ],
         "summary": "Create a Club",
-        "description": "A Club is an ordered collection of places, lines and areas that its creator shows on Anywhere's map, alone, with chosen people, by link or in public. Creates a private one: only the person can open it until they decide otherwise. Give it its places, lines and areas in the same call, in the order to browse them, so nothing is made halfway. Show the person what it will hold before you create it. It is on their map once it is made; publish_club and set_club_access answer the url that opens it for others. If the tag is taken, the answer suggests a free one.",
+        "description": "A Club is an ordered collection of places, lines and areas that its creator shows on Anywhere's map, alone, with chosen people, by link or in public. Creates a private one: only the person can open it until they decide otherwise. Give it its places, lines and areas in the same call, in the order to browse them, so nothing is made halfway. Show the person what it will hold before you create it. It is theirs once it is made, in Your Clubs, on their map and among their chats: there is nothing to subscribe them to, nor to ask. publish_club and set_club_access answer the url that opens it for others. If the tag is taken, the answer suggests a free one.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -5548,7 +5548,7 @@
           "Clubs"
         ],
         "summary": "Subscribe the person to a Club",
-        "description": "Adds a Club to the person's own: first in Your Clubs, its places on their map. Always asks: say whose it is and what it adds. Notifications stay off until the person rings the bell in Anywhere, which no agent can, and its chat is not joined.",
+        "description": "Adds somebody else's Club to the person's own: first in Your Clubs, its places on their map. One they made is theirs already: never ask them about it. Always asks: say whose it is and what it adds. Notifications stay off until the person rings the bell in Anywhere, which no agent can, and its chat is not joined.",
         "parameters": [
           {
             "name": "club_id",
@@ -12424,7 +12424,7 @@
         }
       },
       "ClubForbidden": {
-        "description": "The person has not let this connection manage their Clubs yet: details.url opens the question on their phone (clubs_not_allowed), this is for the Club's editors (not_editor) or its creator (not_creator), or Anywhere no longer lets the person open a Club to everybody (publishing_barred)",
+        "description": "The person stopped this connection from managing their Clubs: details.url is where they allow it again, on their phone (clubs_not_allowed), this is for the Club's editors (not_editor) or its creator (not_creator), or Anywhere no longer lets the person open a Club to everybody (publishing_barred)",
         "content": {
           "application/json": {
             "schema": {
