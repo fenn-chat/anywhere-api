@@ -17,6 +17,20 @@ python3 python/get_me.py
 node typescript/get_me.ts
 ```
 
+By default, `get_current_location` returns the last known location. For your
+own location, pass `--fresh` to request an update, for example
+`./curl/get_current_location.sh --fresh`. If the fix is less than a minute
+old, the server returns it immediately. Otherwise the call can take longer
+because the server contacts your phone and waits up to 20 seconds. Check
+`coordinate.at` for the measurement time. If the phone doesn't answer,
+you still get the last known fix.
+
+To report a bug or request a feature, run `submit_feedback` with the exact
+message the person approved as one quoted argument. This sends the message
+to Anywhere and returns a `report_id`. Set `ANYWHERE_IDEMPOTENCY_KEY` to a
+new UUID before sending and reuse it for retries of that same report.
+If you omit it, each run generates a new key.
+
 The ones for one place take its id, which `list_places` gives:
 `./curl/get_place.sh <place_id>`, `python3 python/get_place.py <place_id>`,
 `node typescript/get_place.ts <place_id>`; the same for `update_place`,

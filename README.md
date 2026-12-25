@@ -29,6 +29,7 @@ read [The old address](#the-old-address): Clubs are not there.
 - [Keep important places up to date](#keep-important-places-up-to-date)
 - [Confirm the day's places](#confirm-the-days-places)
 - [Correct a visit](#correct-a-visit)
+- [Report a bug or request a feature](#report-a-bug-or-request-a-feature)
 - [Tags and ratings](#tags-and-ratings)
 - [Draw a temporary map line](#draw-a-temporary-map-line)
 - [Show map results on your phone](#show-map-results-on-your-phone)
@@ -60,6 +61,7 @@ read [The old address](#the-old-address): Clubs are not there.
 | Trips | `GET /trips` | `list_trips` | [curl](examples/curl/list_trips.sh) · [Python](examples/python/list_trips.py) · [TypeScript](examples/typescript/list_trips.ts) |
 | Visits and trips as one timeline | `GET /history` | `get_history` | [curl](examples/curl/get_history.sh) · [Python](examples/python/get_history.py) · [TypeScript](examples/typescript/get_history.ts) |
 | Where the person is now | `GET /location` | `get_current_location` | [curl](examples/curl/get_current_location.sh) · [Python](examples/python/get_current_location.py) · [TypeScript](examples/typescript/get_current_location.ts) |
+| [Report a bug or request a feature](#report-a-bug-or-request-a-feature) | `POST /feedback` | `submit_feedback` | [curl](examples/curl/submit_feedback.sh) · [Python](examples/python/submit_feedback.py) · [TypeScript](examples/typescript/submit_feedback.ts) |
 | Send a notification that opens an area, place or line on the phone | `POST /map/open` | `open_map` | [curl](examples/curl/open_map.sh) · [Python](examples/python/open_map.py) · [TypeScript](examples/typescript/open_map.ts) |
 | Draw a temporary waterfront walk | `POST /polylines` | `add_polyline` | [curl](examples/curl/add_polyline.sh) · [Python](examples/python/add_polyline.py) · [TypeScript](examples/typescript/add_polyline.ts) |
 | Read one active line with its points | `GET /polylines/{polyline_id}` | `get_polyline` | [curl](examples/curl/get_polyline.sh) · [Python](examples/python/get_polyline.py) · [TypeScript](examples/typescript/get_polyline.ts) |
@@ -95,7 +97,7 @@ read [The old address](#the-old-address): Clubs are not there.
 | Remove a contributor, once the person says yes | `DELETE /clubs/{club_id}/contributors/{person_id}` | `remove_contributor` | [curl](examples/curl/remove_contributor.sh) · [Python](examples/python/remove_contributor.py) · [TypeScript](examples/typescript/remove_contributor.ts) |
 | Post in a Club's chat, once the person says yes | `POST /clubs/{club_id}/posts` | `post_to_club` | [curl](examples/curl/post_to_club.sh) · [Python](examples/python/post_to_club.py) · [TypeScript](examples/typescript/post_to_club.ts) |
 | Delete a post, once the person says yes | `DELETE /clubs/{club_id}/posts/{post_id}` | `delete_club_post` | [curl](examples/curl/delete_club_post.sh) · [Python](examples/python/delete_club_post.py) · [TypeScript](examples/typescript/delete_club_post.ts) |
-| Answer about something a report hid, once, when the person says yes | `POST /clubs/{club_id}/reviews/{thing_id}` | `reply_to_club_review` | [curl](examples/curl/reply_to_club_review.sh) · [Python](examples/python/reply_to_club_review.py) · [TypeScript](examples/typescript/reply_to_club_review.ts) |
+| Answer about something reports hid, once, when the person says yes | `POST /clubs/{club_id}/reviews/{thing_id}` | `reply_to_club_review` | [curl](examples/curl/reply_to_club_review.sh) · [Python](examples/python/reply_to_club_review.py) · [TypeScript](examples/typescript/reply_to_club_review.ts) |
 | Appeal a Club's suspension, once, when the person says yes | `POST /clubs/{club_id}/appeal` | `appeal_club_suspension` | [curl](examples/curl/appeal_club_suspension.sh) · [Python](examples/python/appeal_club_suspension.py) · [TypeScript](examples/typescript/appeal_club_suspension.ts) |
 | Get the person's live location in their Club ready for their tap | `POST /clubs/{club_id}/live` | `prepare_club_live` | [curl](examples/curl/prepare_club_live.sh) · [Python](examples/python/prepare_club_live.py) · [TypeScript](examples/typescript/prepare_club_live.ts) |
 | Take the person's live location off their Club | `DELETE /clubs/{club_id}/live` | `stop_club_live` | [curl](examples/curl/stop_club_live.sh) · [Python](examples/python/stop_club_live.py) · [TypeScript](examples/typescript/stop_club_live.ts) |
@@ -123,6 +125,13 @@ What each takes and answers, field by field, is in [`openapi.json`](openapi.json
   route.
 - **Location** is the person's phone's last report: at a place since a time,
   or moving, with the trip's predicted destination and arrival.
+  For your own location, pass `{"fresh": true}` to `get_current_location`
+  or use `GET /location?fresh=true`. A fix less than a minute old returns
+  immediately without a push. Otherwise Anywhere sends a silent location
+  push and waits up to 20 seconds. **This can be slower because Anywhere
+  has to reach your phone.** If it cannot get a new fix, you get the last
+  known one. Check `coordinate.at` for the time the phone measured it.
+  Leave `fresh` off for the usual immediate read and for a friend's location.
 - **Friends** lists every active, unblocked friend, by id. Their `sharing`
   gives each level: one who shares nothing has both `off`, and no location. Pass a friend's `id` as
   `person_id` to `/location`, `/visits`, `/trips`, `/history` or
@@ -379,6 +388,28 @@ answers `409 cannot_post`. Each send counts as a change, is listed in the
 app's Agents activity, and is notified to the person ("Claude sent a
 message in your name"). Messages are not edited or deleted through the
 API: the person does that in the app.
+
+## Report a bug or request a feature
+
+Call `submit_feedback` when the person asks to send feedback to Anywhere.
+The team uses AI to help sort reports. Use the person's own words or a
+draft they approved. For a bug, include what they did, what happened and
+what they expected. For a feature, describe what they want to do.
+
+```json
+{"message":"Please let me show a distance scale on the map.","idempotency_key":"aab73db6-14ad-45f1-8d93-34a4ec6e3672"}
+```
+
+For REST, send `{"message":"…"}` to `POST /feedback` and put the key in
+the `Idempotency-Key` header. The message must contain text without
+surrounding whitespace and fit in 4,000 UTF-16 code units. Anywhere does
+not attach a screenshot, location or chat history. Include only information
+the person wants to share.
+
+The response gives `outcome: "submitted"` and a `report_id`. Reuse the
+same key and message on a retry within 24 hours to avoid opening a second
+ticket. Use a new key for a new report. The person sees the submission in Activity.
+The agent has no access to the private ticket queue.
 
 ## Tags and ratings
 
@@ -776,10 +807,11 @@ has changed, not to keep it fresh.
 
 ### Something is under review
 
-Once enough people have reported a place, a post or a photo, it is hidden from
-everybody but the Club's editors until a person at Anywhere has checked it.
-`get_club` lists it in `under_review` with its `id`, the `reason` and their
-`decision`, never who reported it. Tell the person. They can correct the place with
+Once enough people report a place, a post or a photo, it is hidden from
+everybody but the Club's editors, until a person at Anywhere has checked it.
+Nothing says so before. `get_club` then lists it in
+`under_review` with its `id`, the `reason` and their `decision`, never who
+reported it. Tell the person. They can correct the place with
 `edit_club_places`, and answer once with `reply_to_club_review`. It stays
 hidden until the decision, whatever it is changed into, and so does the same
 place added again. One that was `removed` is not added again, under its id or
@@ -824,7 +856,7 @@ A token opens the person's whole map. It can read and change their places,
 rename a visited pin and correct the venue for one of their own visits.
 It can read their history, current location, mirrored calendar and chats,
 read the locations, history and calendars friends currently share with them,
-and send map-view notifications. Existing personal and OAuth tokens already
+send map-view notifications and submit feedback. Existing personal and OAuth tokens already
 have these permissions. All capabilities share one scope.
 Keep it out of code, logs, URLs and shared conversations; give it to the
 agent the way the agent keeps secrets (its connector's credential, a secret
@@ -884,7 +916,7 @@ Per token:
 | Limit | Value | Beyond it |
 |---|---|---|
 | Calls | 1,000 a day (UTC) and 60 a minute | `429 quota_exceeded`, with `Retry-After` in seconds |
-| Place, visit, tag, line and Club changes, messages sent, map-view notifications, watches registered or deleted | 500 a day (UTC), shared allowance | `429 quota_exceeded` |
+| Place, visit, tag, line and Club changes, messages sent, feedback submitted, map-view notifications, watches registered or deleted | 500 a day (UTC), shared allowance | `429 quota_exceeded` |
 | Watches | 5 at once per person, each ending within 30 days | `409 too_many_watches` |
 | Clubs | 100 made by one person | `409 too_many_clubs` |
 | Clubs | 200 places, lines and areas in each | `409 club_full` |
@@ -1078,7 +1110,7 @@ hints, so clients can ask the person before a change.
 
 Until 2.15.0 this API was at `https://anywhere.place` and
 `https://anywhere.fenn.chat`. Both still answer the agents connected there,
-with version 2.14.0. They have no Clubs, and refuse an access key made in
+with version 2.14.0. They lack Clubs, `fresh` and `submit_feedback`, and refuse an access key made in
 today's app (`401`). A connection does not move by itself: each sign-in is good
 for one address.
 

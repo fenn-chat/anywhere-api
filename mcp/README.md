@@ -15,7 +15,7 @@ Guides: [ChatGPT](chatgpt.md) · [Claude](claude.md) · [Muse](muse.md) ·
 [Grok Bot](grok-bot.md) · [Grok](grok.md) · [Poke](poke.md). Other MCP clients: below.
 
 `https://anywhere.place/mcp` is [the old address](../README.md#the-old-address),
-without Clubs. ChatGPT's plugin and the listing in Claude's directory still
+without Clubs, `fresh` or `submit_feedback`. ChatGPT's plugin and the listing in Claude's directory still
 open it.
 
 ## Tools
@@ -33,7 +33,8 @@ open it.
 | `correct_visit` | Moves one of your visits to the correct venue or a place on your map | changes visit history, destructive |
 | `list_trips` | Trips: when, from where to where, how, how far | read-only |
 | `get_history` | Visits and trips as one timeline | read-only |
-| `get_current_location` | Own or shared current location; optional `person_id` | read-only |
+| `get_current_location` | Last reported location. Use `fresh: true` to contact your own phone or `person_id` for a friend's shared location | read-only |
+| `submit_feedback` | [Send a bug report or feature request](../README.md#report-a-bug-or-request-a-feature) to Anywhere | always asks |
 | `open_map` | Sends a notification that opens a specified camera view, a place (`place_id`), or a line (`polyline_id`) with its panel, in Anywhere | sends a notification |
 | `add_polyline` | Draws a named line through supplied points, with an expiry and a private app link | changes the map |
 | `get_polyline` | Reads one active line, including its points and linked places | read-only |
@@ -69,7 +70,7 @@ open it.
 | `remove_contributor` | Remove a contributor | always asks, destructive |
 | `post_to_club` | Post in a Club's chat | always asks |
 | `delete_club_post` | Delete a post | always asks, destructive |
-| `reply_to_club_review` | Answer about something a report hid, once | always asks |
+| `reply_to_club_review` | Answer about something reports hid, once | always asks |
 | `appeal_club_suspension` | Appeal a Club's suspension, once | always asks |
 | `prepare_club_live` | Get the person's live location in their Club ready for their tap | starts nothing |
 | `stop_club_live` | Take the person's live location off their Club | stops a live location |
@@ -102,10 +103,22 @@ Use `update_polyline` to rename the line. The person can edit its note on their 
 `description` before updating it so you preserve their edits.
 
 To [make a Club](../README.md#make-a-club), call `create_club` with all its
-places, then name its `revision` in each edit. What always asks the person is
-refused with `confirmation_required` until `confirmed` says what you showed
+places, then name its `revision` in each edit. A Club tool marked “always asks”
+returns `confirmation_required` until `confirmed` says what you showed
 them. With an access key, the first change is refused with `clubs_not_allowed`
 until the person allows it on their phone, at `details.url`.
+
+**A fresh location can take longer because Anywhere has to reach your
+phone.** Call `get_current_location` with `{"fresh": true}` when you need
+a new reading. A fix less than a minute old returns immediately without
+a push. Otherwise Anywhere sends a silent location push and waits up to
+20 seconds. If the phone does not answer, the last known fix comes back.
+Check `coordinate.at` before describing it as current. Omit `fresh` for
+the usual immediate read. Only your own phone can be refreshed.
+
+Use `submit_feedback` only when the person asks, with a `message` they
+approved and a unique `idempotency_key`. Reuse both on retry. The returned
+`report_id` identifies their submission. The private inbox stays closed to MCP.
 
 Location, visit, trip and history reads also accept `person_id`. Shared
 data follows current sharing levels and blocks; chats require current

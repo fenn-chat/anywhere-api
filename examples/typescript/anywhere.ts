@@ -24,7 +24,7 @@ export class AnywhereError extends Error {
   }
 }
 
-export type Query = Record<string, string | number>;
+export type Query = Record<string, string | number | boolean>;
 
 export interface CallOptions {
   query?: Query;
@@ -177,6 +177,8 @@ export interface PlacePage {
   removed: RemovedPlace[];
   next_cursor: string | null;
 }
+
+export type FeedbackReceipt = { outcome: "submitted"; report_id: string };
 
 /** What `send_message` answers: the message as the conversation holds it (`content` by its `type`: a sent one is a `text`, with its words). */
 export interface MessageWriteResult {
@@ -405,7 +407,7 @@ export interface Club {
   friends_subscribed?: { count: number; some: string[] };
   live?: { ends_at: string };
   suspended?: { since: string; reason?: string; appeal?: "sent" | "refused"; removed?: boolean; parts?: string[] };
-  /** To its editors: what a report hid while a person at Anywhere checks it, or what they removed. */
+  /** To its editors: what reports hid while a person at Anywhere checks it, or what they removed. */
   under_review?: {
     about: "place" | "post" | "photo";
     id: string;

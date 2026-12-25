@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Anywhere agent API",
-    "version": "2.15.1",
-    "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://api.anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Watches.** A watch calls back when someone arrives at, or leaves, a place or a geofence: the person, or a friend whose sharing already gives the person their location. It fires on the stays their phone confirms, never on a drive-by, into this connection's inbox (GET /events, kept 30 days) and, signed, to its callback_url. Every watch ends: at its expires_at, 30 days ahead at most; a person has 5 at once.\n\n**Clubs.** A Club is an ordered collection of places, lines and areas its creator shows on Anywhere's map. An agent makes one whole in one call, edits it against the revision it read, and asks the person each time before anything reaches other people or cannot be undone: such a request is refused with confirmation_required until `confirmed` says what they were shown. A connection made before Clubs reads them, and changes them once the person allows it in the app.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, messages sent, watches registered and deleted); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, or a message.",
+    "version": "2.16.0",
+    "description": "Read and change a person's Anywhere map: the places they saved and the ones they go to, their visits and trips (all of their history), and where they are now.\n\n**Authentication.** Every call carries the person's personal token, made in the Anywhere app: `Authorization: Bearer anyw_pat_…`. The same token connects an MCP client to `https://api.anywhere.place/mcp` (Streamable HTTP), whose tools are these operations under the same names.\n\n**Existing connections.** Personal and OAuth tokens can draw, read, update and remove temporary lines on the connected person's map. They also include chat reads, sending messages and shared context. Other people’s location, history and calendars require their current sharing levels; chats require current membership.\n\n**The person is told.** Reads of places, lines, tags, history, location, friends' shared location, history and calendar, and chats are recorded and shown in the app, as are edits. A new line qualifies for a grouped notification. Other line operations appear only in Activity. Saved-place edits, their tags included, can be undone; visit corrections, visited-place edits and changes to the tags themselves (created, renamed, removed) cannot. A map-view request sends its own immediate notification. A message sent in a chat is the person's own to everyone in it, and its send is recorded and notified to the person.\n\n**Watches.** A watch calls back when someone arrives at, or leaves, a place or a geofence: the person, or a friend whose sharing already gives the person their location. It fires on the stays their phone confirms, never on a drive-by, into this connection's inbox (GET /events, kept 30 days) and, signed, to its callback_url. Every watch ends: at its expires_at, 30 days ahead at most; a person has 5 at once.\n\n**Clubs.** A Club is an ordered collection of places, lines and areas its creator shows on Anywhere's map. An agent makes one whole in one call, edits it against the revision it read, and asks the person each time before anything reaches other people or cannot be undone: such a request is refused with confirmation_required until `confirmed` says what they were shown. A connection made before Clubs reads them, and changes them once the person allows it in the app.\n\n**Limits,** per token: 1000 calls a day (UTC) and 60 a minute, 500 changes a day (to the map, messages sent, feedback submitted, watches registered and deleted); 429 with Retry-After beyond them, its message saying which limit, when it resets (UTC) and in how long.\n\n**Conventions.** Times are ISO 8601 in UTC, to the millisecond; coordinates WGS84 degrees. Lists come in pages of up to 200 items: pass `next_cursor` as `cursor` for the next, with the same filters. `updated_since` lists what changed since a time. Errors are `{ \"error\": { \"code\", \"message\" } }`. Reuse an Idempotency-Key to retry a place or line creation, a message or a feedback submission.",
     "contact": {
       "name": "Anywhere agent API",
       "url": "https://github.com/fenn-chat/anywhere-api"
@@ -67,6 +67,10 @@
     {
       "name": "Watches",
       "description": "Callbacks on arrivals and departures: the person's own, or a friend's who shares their location, at a place or in a geofence"
+    },
+    {
+      "name": "Feedback",
+      "description": "Bug reports and feature requests for the Anywhere team"
     },
     {
       "name": "Clubs",
@@ -2108,7 +2112,7 @@
           "Location"
         ],
         "summary": "Where the person is now",
-        "description": "Current location: place or trip, predicted arrival and last coordinate. Omit person_id for your own location; another account requires live or history sharing. Returns location_not_shared (404) when unavailable or not shared.",
+        "description": "Returns the last reported coordinate, place or trip and predicted arrival. For your own location, fresh=true can take longer because it contacts your device. For a friend's shared location, pass person_id and omit fresh. Returns location_not_shared (404) when unavailable.",
         "parameters": [
           {
             "name": "person_id",
@@ -2119,6 +2123,16 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 200
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "description": "For your own location only. If the fix is at least one minute old, request a new fix by location push and wait up to 20 seconds for the device. This is slower. Check coordinate.at because the last known fix is returned if the device does not answer.",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -3317,6 +3331,96 @@
         }
       }
     },
+    "/feedback": {
+      "post": {
+        "operationId": "submit_feedback",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Send feedback to Anywhere",
+        "description": "Submit a bug report or feature request to the Anywhere team for review and AI triage. Send only when the person explicitly asks, using their words or a report they approved. Omit secrets and unrelated personal information. Reuse the same Idempotency-Key on retries.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A unique key for this report, such as a UUID. Reuse it with the same message on retries.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{1,255}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "What happened and what you expected, or what feature you want and why. Up to 4,000 UTF-16 units, without surrounding whitespace."
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "const": "submitted"
+                    },
+                    "report_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Receipt for this report. It grants no access to the team’s inbox."
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "report_id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/clubs": {
       "get": {
         "operationId": "list_clubs",
@@ -3551,7 +3655,7 @@
           "Clubs"
         ],
         "summary": "Read a Club",
-        "description": "Its card, who may open it, and its places in order with what each shows. To its editors, its revision too, which every edit names. A line or an area comes with its number of points: name it in place_ids for the points themselves. To its editors too: under_review says what a report hid while a person at Anywhere checks it, suspended why the whole Club is closed, and listing_gone which place links a venue no longer listed. Ask the person about that one, then give it another venue in provider_ids, an ended time, or take it out. Fields without a value are left out.",
+        "description": "Its card, who may open it, and its places in order with what each shows. To its editors, its revision too, which every edit names. A line or an area comes with its number of points: name it in place_ids for the points themselves. To its editors too: under_review says what reports hid while a person at Anywhere checks it, suspended why the whole Club is closed, and listing_gone which place links a venue no longer listed. Ask the person about that one, then give it another venue in provider_ids, an ended time, or take it out. Fields without a value are left out.",
         "parameters": [
           {
             "name": "club_id",
@@ -5241,7 +5345,7 @@
           "Clubs"
         ],
         "summary": "Answer about something under review",
-        "description": "Sends a person at Anywhere the one answer an editor may give about a place, a post or a photo that a report hid. get_club lists them in under_review, with the reason, and never says who reported it. Always asks: show the person the exact words. They can also correct the place with edit_club_places. It shows again once somebody at Anywhere decides so.",
+        "description": "Sends a person at Anywhere the one answer an editor may give about a place, a post or a photo that reports hid. get_club lists them in under_review, with the reason, and never says who reported it. Always asks: show the person the exact words. They can also correct the place with edit_club_places. It shows again once somebody at Anywhere decides so.",
         "parameters": [
           {
             "name": "club_id",
@@ -11563,7 +11667,7 @@
           },
           "under_review": {
             "type": "array",
-            "description": "To its editors: what a report hid while a person at Anywhere checks it, or what they removed",
+            "description": "To its editors: what reports hid while a person at Anywhere checks it, or what they removed",
             "items": {
               "$ref": "#/components/schemas/ClubReview"
             }

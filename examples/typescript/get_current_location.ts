@@ -1,10 +1,13 @@
-// GET /location: where the person is, as their phone last reported it: at a
-// place since a time, or moving (the trip, its destination and arrival).
-import { AnywhereError, call, placeName, type Location } from "./anywhere.ts";
+// GET /location returns your last known fix. With --fresh, a fix at least
+// a minute old means waiting up to 20 seconds for your phone. Check coordinate.at.
+import { AnywhereError, call, placeName, type Location, type Query } from "./anywhere.ts";
 
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 1 || args[0] !== "--fresh")) throw new Error("usage: node get_current_location.ts [--fresh]");
+const query: Query = args.length ? { fresh: true } : {};
 let location: Location | null = null;
 try {
-  location = await call<Location>("GET", "/location");
+  location = await call<Location>("GET", "/location", { query });
 } catch (error) {
   if (!(error instanceof AnywhereError && error.code === "location_not_shared")) throw error;
   console.log("The person's phone has not shared a location yet.");

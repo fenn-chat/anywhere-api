@@ -4,6 +4,15 @@ The agent API's changes, newest first. The version is `info.version` in
 [`openapi.json`](openapi.json); paths stay under `/v1` while every change is
 compatible.
 
+## 2.16.0
+
+- `get_current_location` accepts `fresh: true` for your own location.
+  A fix under one minute old needs no push. Older fixes can take longer
+  to refresh because Anywhere contacts your phone. Check `coordinate.at`
+  if the phone does not answer.
+- `submit_feedback` lets an agent [report a bug or request a feature](README.md#report-a-bug-or-request-a-feature)
+  on your behalf. It sends the text you approve and returns a report ID.
+
 ## 2.15.1
 
 - **What a client reads as it connects.** MCP's `initialize` gives the server's
