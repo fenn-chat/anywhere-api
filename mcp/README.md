@@ -60,10 +60,10 @@ open it.
 | `get_club_stats` | A Club's Insights: views, subscribers, its past seven days | read-only |
 | `create_club` | Make a private Club, whole in one call | changes Clubs |
 | `update_club` | Change a Club's name, tag, description, colors, icon, cover or messages | changes a Club, with Undo |
-| `edit_club_places` | Add, change, remove and order a Club's places, lines and areas in one transaction | changes a Club, with Undo; asks before it removes |
+| `edit_club_places` | Add, change, remove and order a Club's places, lines and areas in one transaction | changes a Club, with Undo; asks before it removes, destructive |
 | `set_club_time` | Put a wait, a countdown, a program or an end on a place | changes a Club, with Undo |
 | `add_club_photo` | Bring a photo to a Club, from an address or a file | changes a Club |
-| `undo_club_edit` | Take back one edit of a Club, for 30 days | changes a Club |
+| `undo_club_edit` | Take back one edit of a Club, for 30 days | changes a Club, destructive |
 | `publish_club` | Make a Club public | always asks, destructive |
 | `set_club_access` | Change who can open a Club | always asks, destructive |
 | `invite_contributor` | Ask a friend to help with a Club | always asks |
@@ -73,7 +73,7 @@ open it.
 | `reply_to_club_review` | Answer about something reports hid, once | always asks |
 | `appeal_club_suspension` | Appeal a Club's suspension, once | always asks |
 | `prepare_club_live` | Get the person's live location in their Club ready for their tap | starts nothing |
-| `stop_club_live` | Take the person's live location off their Club | stops a live location |
+| `stop_club_live` | Take the person's live location off their Club | stops a live location, destructive |
 | `subscribe_club` | Subscribe the person to a Club | always asks |
 | `update_club_preferences` | Show a Club on the map, join its chat or move it in Your Clubs | changes the person's Clubs |
 | `unsubscribe_club` | Take a Club from the person's own | changes the person's Clubs |

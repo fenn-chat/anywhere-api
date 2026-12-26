@@ -4923,7 +4923,7 @@
           "Clubs"
         ],
         "summary": "Invite a contributor",
-        "description": "Asks a friend to help with a Club. Once they accept, they edit its places and post, with their own agent. Who can open it, the team, private messages and live location stay with its creator. Always asks.",
+        "description": "Asks a friend to help with a Club. Once they accept, they post in its chat under their own name and edit its places with their own agent. Who can open it, the team, private messages and live location stay with its creator. Always asks.",
         "parameters": [
           {
             "name": "club_id",
