@@ -6,6 +6,9 @@ compatible.
 
 ## 2.17.0
 
+- **The old addresses answer the same (2026-12-27).** An agent connected at
+  `https://anywhere.place` or `https://anywhere.fenn.chat` has Clubs, `fresh` and
+  `submit_feedback` there, with the sign-in and the key it has.
 - **Clubs need no permission of their own.** Any agent the person connected, with
   a key too, manages their Clubs from its first call. `403 clubs_not_allowed`
   now says that they stopped it.

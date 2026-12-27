@@ -15,8 +15,7 @@ Guides: [ChatGPT](chatgpt.md) · [Claude](claude.md) · [Muse](muse.md) ·
 [Grok Bot](grok-bot.md) · [Grok](grok.md) · [Poke](poke.md). Other MCP clients: below.
 
 `https://anywhere.place/mcp` is [the old address](../README.md#the-old-address),
-without Clubs, `fresh` or `submit_feedback`. ChatGPT's plugin and the listing in Claude's directory still
-open it.
+which answers the same. The listing in Claude's directory opens it.
 
 ## Tools
 

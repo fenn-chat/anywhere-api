@@ -31,10 +31,8 @@ organization first (**Organization settings**, **Connectors**); each member then
 connects their own map.
 
 Anywhere is in Claude's directory too, at
-[claude.ai/directory/anywhere](https://claude.ai/directory/anywhere). That
-listing still opens [the old address](../README.md#the-old-address), without
-Clubs. If you connected with it, add the connector above, then disconnect the
-other one.
+[claude.ai/directory/anywhere](https://claude.ai/directory/anywhere). It
+opens [the old address](../README.md#the-old-address), which has the same tools.
 
 ## Use it
 

@@ -1,10 +1,5 @@
 # ChatGPT
 
-**The plugin has no Clubs yet.** It still opens
-[the old address](../README.md#the-old-address). For Clubs, use
-[Codex](#codex) with an access key: its command line, its IDE extension or the
-ChatGPT desktop app.
-
 Install the published Anywhere plugin in ChatGPT and choose **Connect**.
 Enter your existing Anywhere phone number and SMS code on Anywhere's
 browser sign-in page. Never put that number, code or an access token in the

@@ -21,8 +21,8 @@ REST and MCP are one API: each MCP tool is a REST operation under the same
 name, with the same inputs, answers, limits and errors. Personal access keys
 work for both. OAuth tokens are restricted to the MCP resource.
 
-If your agent uses `https://anywhere.place/mcp` or `https://anywhere.place/api/v1`,
-read [The old address](#the-old-address): Clubs are not there.
+`https://anywhere.place/mcp` and `https://anywhere.place/api/v1` are
+[the old address](#the-old-address), which answers the same.
 
 - [What an agent can do](#what-an-agent-can-do)
 - [Quick start](#quick-start)
@@ -1110,22 +1110,12 @@ hints, so clients can ask the person before a change.
 ## The old address
 
 Until 2.15.0 this API was at `https://anywhere.place` and
-`https://anywhere.fenn.chat`. Both still answer the agents connected there,
-with version 2.14.0. They lack Clubs, `fresh` and `submit_feedback`, and refuse an access key made in
-today's app (`401`). A connection does not move by itself: each sign-in is good
-for one address.
+`https://anywhere.fenn.chat`. Both answer as the address at the top of this page
+does, Clubs included, and the agents connected there have nothing to do: their
+sign-in and their key stay good. A new connection uses the address at the top.
 
-| Your agent | To move it |
-|---|---|
-| Uses an access key | In the app, **Agents**, **Other**: copy a new key, and use it with the addresses at the top of this page |
-| Grok Bot | In the iPhone app, **Agents**, **Grok**: send it the prompt again, which has the new address. Or [add it by hand](mcp/grok-bot.md) |
-| Claude, Claude Code | [Add the new address](mcp/claude.md) as a custom connector. The listing in Claude's directory still opens the old one |
-| ChatGPT | Its plugin still opens the old address, and has no Clubs yet. [Codex](mcp/chatgpt.md#codex) has them, with an access key |
-| Muse, Poke | Add the connection again with the address in [its guide](mcp/README.md) |
-
-Then remove the old connection from the agent. The iPhone app gives agents the
-same API under `https://api.anywhere.place/api/agents`: `/mcp`, `/grok/mcp` and
-`/api/v1` there are the ones of this page.
+A person whose iPhone app is older than Clubs has everything but them:
+`403 app_update_required` gives the link that updates it.
 
 ## Versions
 
