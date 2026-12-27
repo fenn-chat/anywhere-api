@@ -14,6 +14,7 @@ it current.
 | REST | `https://api.anywhere.place/api/v1` |
 | MCP | `https://api.anywhere.place/mcp` (Streamable HTTP) |
 | Contract | [`openapi.json`](openapi.json) (OpenAPI 3.1), also served at `https://api.anywhere.place/api/v1/openapi.json` |
+| API terms | [Terms of Use](https://anywhere.place/terms) |
 | Authentication | Browser OAuth for [ChatGPT](mcp/chatgpt.md), [Claude](mcp/claude.md), [Muse](mcp/muse.md), [Grok Bot](mcp/grok-bot.md) and [Poke](mcp/poke.md); a personal access key for REST and other MCP clients |
 
 REST and MCP are one API: each MCP tool is a REST operation under the same
@@ -1134,9 +1135,3 @@ every change is compatible: new operations, new optional inputs, new fields
 in answers (ignore the ones you do not know). A change that would break a
 client gets a new path version, with one exception: 2.0.0, which moved
 places from a status and lists to tags under the same `/v1` paths.
-
-## License
-
-The documentation, the OpenAPI document and the examples are under the
-[MIT license](LICENSE). The API itself is a service of Anywhere, under its
-[Terms of Use](https://anywhere.place/terms).

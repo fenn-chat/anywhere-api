@@ -7,10 +7,6 @@
     "contact": {
       "name": "Anywhere agent API",
       "url": "https://github.com/fenn-chat/anywhere-api"
-    },
-    "license": {
-      "name": "MIT",
-      "identifier": "MIT"
     }
   },
   "externalDocs": {

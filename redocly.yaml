@@ -2,3 +2,5 @@
 # recommended rules, every warning an error.
 extends:
   - recommended-strict
+rules:
+  info-license: off
